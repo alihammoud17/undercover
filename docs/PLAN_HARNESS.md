@@ -186,16 +186,16 @@ Move the model and claim agent into `agent/model.py` and `agent/claim_agent.py`.
 
 Build `agent/queue_agent.py`: the run, the release of claims stuck in progress, the tools `list_claims`, `update_todos` and `work_claim`, the cap, the missed-claims check and the summary. Write `queue.md`. Add `--limit` to the command line.
 
-- [ ] Stub test, the to-do list stored: the stub writes a list of three claims, works each with `work_claim`, ticks each off, then summarizes. `get_latest_run` shows every item `done`, the summary, and a finish time, and each claim is decided
-- [ ] Stub test, the cap: with a cap of 2, a stub that tries to work three claims gets "The run is capped at 2 claims" for the third, which stays `waiting`
-- [ ] Stub test, a failed claim that does not stop the run: one claim's agent raises an error; the run works the other claims and finishes with a summary
-- [ ] Stub test, a retry: a claim fails once, comes back to the queue, the stub works it again in the same run, and it ends decided, without counting twice against the cap
-- [ ] Stub test, fails twice: the claim ends `left_for_handler`, its item is marked `left_for_handler`, and the run finishes
-- [ ] Stub test, the missed-claims check: a stub that stops after one of three claims receives a message naming the other two, works them, and the run ends with none missed. A stub that keeps stopping early is reminded three times, and the missed claims are printed and named in the summary
-- [ ] Stub test: a claim left in progress with no decision before the run starts is released at the start of the run
-- [ ] Stub test, the command line: `--limit 2` starts a run with cap 2; no arguments starts one with cap equal to the waiting count; a claim id works that one claim without a run
-- [ ] `queue.md` cites only the wording and the manual
-- [ ] `npm run check` passes
+- [x] Stub test, the to-do list stored: the stub writes a list of three claims, works each with `work_claim`, ticks each off, then summarizes. `get_latest_run` shows every item `done`, the summary, and a finish time, and each claim is decided
+- [x] Stub test, the cap: with a cap of 2, a stub that tries to work three claims gets "The run is capped at 2 claims" for the third, which stays `waiting`
+- [x] Stub test, a failed claim that does not stop the run: one claim's agent raises an error; the run works the other claims and finishes with a summary
+- [x] Stub test, a retry: a claim fails once, comes back to the queue, the stub works it again in the same run, and it ends decided, without counting twice against the cap
+- [x] Stub test, fails twice: the claim ends `left_for_handler`, its item is marked `left_for_handler`, and the run finishes
+- [x] Stub test, the missed-claims check: a stub that stops after one of three claims receives a message naming the other two, works them, and the run ends with none missed. A stub that keeps stopping early is reminded three times, and the missed claims are printed and named in the summary
+- [x] Stub test: a claim left in progress with no decision before the run starts is released at the start of the run
+- [x] Stub test, the command line: `--limit 2` starts a run with cap 2; no arguments starts one with cap equal to the waiting count; a claim id works that one claim without a run
+- [x] `queue.md` cites only the wording and the manual
+- [x] `npm run check` passes
 
 ## Phase 5: The dashboard
 

@@ -1,24 +1,27 @@
-"""Work the queue with the UnderCover Agent: uv run -m agent [CLM-1001]"""
+"""Work the queue with the UnderCover Agent: uv run -m agent [CLM-1001] [--limit 5]"""
 
-import sys
+import argparse
 
 from agent.claim_agent import work_claim
 from agent.model import Usage
-from agent.tools import call_backend
+from agent.queue_agent import work_queue
 
 
-def main(args: list[str]) -> None:
-    """Work the claim named on the command line, or every waiting claim."""
-    usage = Usage()
-    claim_ids = args or [
-        c["claim_id"]
-        for c in call_backend("GET", "/api/claims")
-        if c["status"] == "waiting"
-    ]
-    for claim_id in claim_ids:
-        print(work_claim(claim_id, usage=usage), flush=True)
-    print(usage)
+def main(args: list[str] | None = None) -> None:
+    """Work the claim named on the command line, or the queue up to the limit."""
+    parser = argparse.ArgumentParser(prog="uv run -m agent")
+    parser.add_argument("claim_id", nargs="?", help="work this one claim")
+    parser.add_argument("--limit", type=int, help="work at most this many claims")
+    options = parser.parse_args(args)
+    if options.limit is not None and options.limit < 1:
+        parser.error("--limit must be 1 or more")
+    if options.claim_id:
+        usage = Usage()
+        print(work_claim(options.claim_id, usage=usage))
+        print(usage)
+    else:
+        work_queue(options.limit)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
