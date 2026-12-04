@@ -2,18 +2,27 @@
 
 The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
-The agent's harness in `docs/PLAN_HARNESS.md` is being built. Done so far: phase 1 (the documents in sections) and phase 2 (runs, to-do lists and releasing a failed claim).
+The agent's harness in `docs/PLAN_HARNESS.md` is being built. Done so far: phase 1 (the documents in sections) phase 2 (runs, to-do lists and releasing a failed claim) and phase 3 (the claim agent on Claude Haiku 5.5).
+
+## Model spend in the harness build
+
+Budget: $0.50 for every live run in the build.
+
+| Run | Cost |
+| --- | --- |
+| Phase 3: `uv run -m agent CLM-1001` (61,003 tokens in, 46,923 of them cached, 2,572 out) | $0.0032 |
+| **Total** | **$0.0032** |
 
 ## Running it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
 - `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue.
-- `uv run -m agent` works every waiting claim in queue order and prints each decision, then a count. `uv run -m agent CLM-1001` works one claim. Both use the real model through OpenRouter.
+- `uv run -m agent CLM-1001` works one claim with the claim agent and prints its line and the tokens and cost. `uv run -m agent` works every waiting claim in queue order, one claim agent each (the queue agent replaces this in phase 4). Both use Claude Haiku 5.5 through Anthropic, with `ANTHROPIC_API_KEY` in `.env`.
 
 ## Built
 
 - `backend/`: SQLite database seeded from `data/` (never `data/evals/`), at `undercover.db` or the path in `UNDERCOVER_DB`, created on startup when missing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Document operations: `get_contents`, `search_documents` and `read_section`, over the policy wording and the claims manual split into numbered sections at seeding (the text before section 1 is section 0, the introduction). Workflow operations: `start_claim`, `record_step`, `record_decision`, `pay_claim`, `sign_off_claim`. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. Run operations: `start_run` (with a cap), `update_todos`, `finish_run` and `get_latest_run`. `release_claim` puts a claim that failed before its decision back in the queue, with an `error` step and one more attempt; after two attempts it is left for a handler (`left_for_handler`). The agent's instructions are in `backend/instructions/`: `queue.md` for running the queue and `claim.md` for working a claim, and `get_instructions` serves both. The instructions page shows both. A test checks that every operation follows the API rules.
-- `agent/`: `run(claim_id, thread_id)` starts the claim, fetches its instructions from the backend and works the claim with five tools named after backend operations: `get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`. It records every tool call, tool result and message as a step. `work_queue()` runs it on each waiting claim, and reports a failed claim and moves on.
+- `agent/`: `work_claim(claim_id)` in `claim_agent.py` starts the claim and works it with a fresh claim agent (`create_agent` on `ChatAnthropic`, `claude-haiku-5-5` at low effort, or `MODEL_NAME`), with prompt caching and a limit of 30 model calls. Its eight tools are named after backend operations: `get_claim`, `get_policy`, `get_claim_history`, `get_contents`, `search_documents`, `read_section`, `record_decision` and `pay_claim`. It records every tool call, tool result and message as a step, and each section read as a `read` step. It reports the outcome in one line built from the claim's record. A claim that fails before its decision is released back to the queue, and left for a handler on its second failure. `agent/model.py` adds up the tokens and cost at Haiku 5.5's prices.
 - `dashboard/`: the queue (`/`), with counts by state and a line per claim. A claim in full (`/claims/:claimId`), with its policy, earlier claims, the decision and payment, the agent's steps as it works, and a sign-off form for a held payout. The agent's instructions (`/instructions`), read only. The queue and a claim page refresh every two seconds. Styled to `BRAND.md` in light and dark mode.
 - `e2e/`: tests of the three pages, the agent's steps appearing on a claim page, and a handler signing off a held payout. Playwright runs its own backend on port 8001 with `e2e/undercover.db`, and its own dashboard on port 5174, so it can run next to `npm run dev`.
 

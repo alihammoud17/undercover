@@ -21,6 +21,18 @@ def request(
         return client.request(method, path, json=body)
 
 
+class BackendError(Exception):
+    """The backend refused a request the harness depends on."""
+
+
+def call_backend(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    """Call the backend and return its JSON, raising if it refuses."""
+    response = request(method, path, body)
+    if response.is_error:
+        raise BackendError(f"{response.status_code}: {response.json()['detail']}")
+    return response.json()
+
+
 def reply(response: httpx.Response) -> str:
     """Give the model the backend's answer, or its reason for refusing."""
     if response.is_success:
@@ -47,6 +59,27 @@ def get_claim_history(customer_id: str) -> str:
 
 
 @tool
+def get_contents() -> str:
+    """List the sections of the policy wording and the claims manual."""
+    return reply(request("GET", "/api/documents"))
+
+
+@tool
+def search_documents(query: str) -> str:
+    """Find the paragraphs of the wording and the manual holding every query word."""
+    with backend() as client:
+        return reply(client.get("/api/documents/search", params={"query": query}))
+
+
+@tool
+def read_section(
+    document: Literal["policy_wording", "claims_manual"], number: int
+) -> str:
+    """Read one section of the policy wording or the claims manual in full."""
+    return reply(request("GET", f"/api/documents/{document}/sections/{number}"))
+
+
+@tool
 def record_decision(
     claim_id: str,
     decision: Literal["approve", "decline", "refer"],
@@ -70,4 +103,13 @@ def pay_claim(claim_id: str, amount: float) -> str:
     return reply(request("POST", f"/api/claims/{claim_id}/payment", {"amount": amount}))
 
 
-TOOLS = [get_claim, get_policy, get_claim_history, record_decision, pay_claim]
+TOOLS = [
+    get_claim,
+    get_policy,
+    get_claim_history,
+    get_contents,
+    search_documents,
+    read_section,
+    record_decision,
+    pay_claim,
+]

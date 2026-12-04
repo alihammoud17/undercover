@@ -164,23 +164,23 @@ Add the `runs` and `todos` tables, `start_run`, `update_todos`, `finish_run` and
 
 Move the model and claim agent into `agent/model.py` and `agent/claim_agent.py`. Make Claude Haiku 5.5 the default through `ChatAnthropic` with its timeout and retries, and add the call-limit and prompt caching middleware. Replace the pilot's OpenRouter model test. Add the three lookup tools and the `read` steps. Write `claim.md`. Build `work_claim` with its one-line report and its release on failure. `uv run -m agent CLM-1001` uses it.
 
-- [ ] pytest: with `MODEL_NAME` unset the model is a `ChatAnthropic` for `claude-haiku-5-5` with effort `low`, a 120-second timeout and 3 retries; with `MODEL_NAME=claude-sonnet-5-5` it is that model, also at effort `low`
-- [ ] pytest: both agents are built with `AnthropicPromptCachingMiddleware`, and the claim agent's system prompt is identical for two different claims
-- [ ] Stub test: the stub reports token usage on each call, and `work_claim` prints the totals and the cost worked out at Haiku 5.5's prices
-- [ ] Live: after `uv run -m agent CLM-1001`, the model calls after the first report `cache_read_input_tokens` above zero (logged by the harness)
-- [ ] `langchain-anthropic` is a dependency in `pyproject.toml`, and `grep -rn OPENROUTER agent` finds nothing
-- [ ] pytest: the claim agent's tools are exactly the eight in the design, each named after a backend operation
-- [ ] Stub test: the stub reads the claim, policy and history, calls `get_contents`, `search_documents` and `read_section` for manual section 9, then approves 420.00 and pays. The claim is decided and paid, its steps include a `read` step "Claims manual 9. Repeat claims", and `work_claim` returns `CLM-1001  approve  $420.00  paid`
-- [ ] Stub test: the system prompt is the `claim` instructions, and the first message names only the claim, with no document text
-- [ ] Stub test, over the limit: the line ends `waiting for sign-off`
-- [ ] Stub test, a failed claim going back in the queue: the stub raises a provider error on its second call. `work_claim` returns a line ending `back in the queue (attempt 1 of 2)`, and the claim is `waiting` with an `error` step. Run again with a stub that succeeds, the claim is decided, and its steps from both attempts are on the claim under two thread ids
-- [ ] Stub test, a claim that fails twice: two failing attempts leave the claim `left_for_handler`, and the second line ends `left for a handler (attempt 2 of 2)`
-- [ ] Stub test: a stub that replies without deciding counts as a failure and is released
-- [ ] Stub test: a stub that raises after `record_decision` leaves the claim decided, not released, and the line says `not paid`
-- [ ] Stub test: a stub that never stops calling tools ends at the call limit and is released
-- [ ] `claim.md` cites only the wording and the manual; `grep -rn evals backend/instructions` finds nothing
-- [ ] Live: on a fresh database, `uv run -m agent CLM-1001` prints its line, and `curl -s localhost:8000/api/claims/CLM-1001/steps` shows `read` steps for the sections it read
-- [ ] `npm run check` passes
+- [x] pytest: with `MODEL_NAME` unset the model is a `ChatAnthropic` for `claude-haiku-5-5` with effort `low`, a 120-second timeout and 3 retries; with `MODEL_NAME=claude-sonnet-5-5` it is that model, also at effort `low`
+- [x] pytest: both agents are built with `AnthropicPromptCachingMiddleware`, and the claim agent's system prompt is identical for two different claims
+- [x] Stub test: the stub reports token usage on each call, and `work_claim` prints the totals and the cost worked out at Haiku 5.5's prices
+- [x] Live: after `uv run -m agent CLM-1001`, the model calls after the first report `cache_read_input_tokens` above zero (logged by the harness)
+- [x] `langchain-anthropic` is a dependency in `pyproject.toml`, and `grep -rn OPENROUTER agent` finds nothing
+- [x] pytest: the claim agent's tools are exactly the eight in the design, each named after a backend operation
+- [x] Stub test: the stub reads the claim, policy and history, calls `get_contents`, `search_documents` and `read_section` for manual section 9, then approves 420.00 and pays. The claim is decided and paid, its steps include a `read` step "Claims manual 9. Repeat claims", and `work_claim` returns `CLM-1001  approve  $420.00  paid`
+- [x] Stub test: the system prompt is the `claim` instructions, and the first message names only the claim, with no document text
+- [x] Stub test, over the limit: the line ends `waiting for sign-off`
+- [x] Stub test, a failed claim going back in the queue: the stub raises a provider error on its second call. `work_claim` returns a line ending `back in the queue (attempt 1 of 2)`, and the claim is `waiting` with an `error` step. Run again with a stub that succeeds, the claim is decided, and its steps from both attempts are on the claim under two thread ids
+- [x] Stub test, a claim that fails twice: two failing attempts leave the claim `left_for_handler`, and the second line ends `left for a handler (attempt 2 of 2)`
+- [x] Stub test: a stub that replies without deciding counts as a failure and is released
+- [x] Stub test: a stub that raises after `record_decision` leaves the claim decided, not released, and the line says `not paid`
+- [x] Stub test: a stub that never stops calling tools ends at the call limit and is released
+- [x] `claim.md` cites only the wording and the manual; `grep -rn evals backend/instructions` finds nothing
+- [x] Live: on a fresh database, `uv run -m agent CLM-1001` prints its line, and `curl -s localhost:8000/api/claims/CLM-1001/steps` shows `read` steps for the sections it read
+- [x] `npm run check` passes
 
 ## Phase 4: The queue agent
 

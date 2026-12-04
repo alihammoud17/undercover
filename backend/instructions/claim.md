@@ -45,6 +45,6 @@ Call `record_decision` with:
 - `section`: the sections you relied on, such as "Wording section 3, Trip Delay; manual section 10"
 - `reason`: two or three plain sentences that explain the decision to a colleague. For a referral, say what is needed and who should look at it.
 
-For an approval, then call `pay_claim` with the payout. A payout over $1,000 needs a handler's sign-off. If `pay_claim` says so, that is expected: the payment waits for the handler, and you should not try again.
+For an approval, then call `pay_claim` once with the payout. A payout over $1,000 needs a handler's sign-off. If `pay_claim` says so, that is expected: the payment waits for the handler. Either way, do not call `pay_claim` again or check the claim afterwards.
 
 Finish with a short reply in plain text that gives the decision, the payout and the reason.
