@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -59,6 +60,13 @@ CREATE TABLE steps (
     content TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE sections (
+    document TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (document, number)
+);
 CREATE VIEW claim_view AS
 SELECT
     claims.claim_id, claims.record, claims.status, claims.thread_id,
@@ -71,6 +79,24 @@ JOIN customers USING (customer_id)
 LEFT JOIN decisions USING (claim_id)
 LEFT JOIN payments USING (claim_id);
 """
+
+
+DOCUMENTS = {
+    "policy_wording": "policy_wording.md",
+    "claims_manual": "claims_manual.md",
+}
+HEADING = re.compile(r"^## (\d+)\. (.+)$", re.MULTILINE)
+
+
+def split_sections(text: str) -> list[tuple[int, str, str]]:
+    """Split a document at each numbered heading; the text before is section 0."""
+    headings = list(HEADING.finditer(text))
+    sections = [(0, "Introduction", text[: headings[0].start()].strip())]
+    for heading, following in zip(headings, [*headings[1:], None], strict=True):
+        end = following.start() if following else len(text)
+        body = text[heading.start() : end].strip()
+        sections.append((int(heading[1]), heading[2], body))
+    return sections
 
 
 def database_path() -> Path:
@@ -124,6 +150,12 @@ def seed(path: Path) -> dict[str, int]:
             "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL)",
             [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
         )
+        for document, name in DOCUMENTS.items():
+            text = (DATA / name).read_text(encoding="utf-8")
+            connection.executemany(
+                "INSERT INTO sections VALUES (?, ?, ?, ?)",
+                [(document, *section) for section in split_sections(text)],
+            )
     return {
         "claims": len(claims),
         "policies": len(policies),

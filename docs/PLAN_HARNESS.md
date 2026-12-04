@@ -135,16 +135,16 @@ As for the pilot: API calls against `npm run dev` on a freshly seeded database, 
 
 Split the wording and the manual into sections at seeding, add `get_contents`, `search_documents` and `read_section`, and update `docs/SPEC.md` to bring the manual in and describe the new behavior.
 
-- [ ] `uv run -m backend.seed` still prints the same counts, and the database has a `sections` table holding both documents
-- [ ] `curl -s localhost:8000/api/documents` lists 12 wording sections (1. Your plan to 12. Definitions) and 14 manual sections (1. Purpose and scope to 14. Records), each with document, number and title
-- [ ] `curl -s localhost:8000/api/documents/claims_manual/sections/9` returns "Repeat claims" with its full text, including "third claim within any 12 month period"
-- [ ] `curl -s "localhost:8000/api/documents/search?query=wild%20animal"` returns manual section 7 with the "Wild animals" paragraph
-- [ ] A search with no match returns an empty list. An unknown document or section returns 404
-- [ ] pytest: the joined sections of each document contain every line of the source file, so seeding loses nothing
-- [ ] The OpenAPI test passes with the new operations
-- [ ] `docs/SPEC.md` no longer lists the claims manual under "Not for now", says decisions follow the wording and the manual, and describes a run over the queue, the to-do list, a cap on a run and the Left for a handler state
-- [ ] `grep -rn evals backend agent dashboard/src` finds nothing
-- [ ] `npm run check` passes
+- [x] `uv run -m backend.seed` still prints the same counts, and the database has a `sections` table holding both documents
+- [x] `curl -s localhost:8000/api/documents` lists 12 wording sections (1. Your plan to 12. Definitions) and 14 manual sections (1. Purpose and scope to 14. Records), each with document, number and title, plus each document's introduction as section 0
+- [x] `curl -s localhost:8000/api/documents/claims_manual/sections/9` returns "Repeat claims" with its full text, including "third claim within any 12 month period"
+- [x] `curl -s "localhost:8000/api/documents/search?query=wild%20animal"` returns manual section 7 with the "Wild animals" paragraph
+- [x] A search with no match returns an empty list. An unknown document or section returns 404
+- [x] pytest: the joined sections of each document contain every line of the source file, so seeding loses nothing
+- [x] The OpenAPI test passes with the new operations
+- [x] `docs/SPEC.md` no longer lists the claims manual under "Not for now", says decisions follow the wording and the manual, and describes a run over the queue, the to-do list, a cap on a run and the Left for a handler state
+- [x] `grep -rn evals backend agent dashboard/src` finds nothing
+- [x] `npm run check` passes
 
 ## Phase 2: Runs, to-do lists and releasing a failed claim
 

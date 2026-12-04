@@ -22,6 +22,9 @@ from backend.models import (
     PaymentRequest,
     Policy,
     PreviousClaim,
+    SearchHit,
+    Section,
+    SectionHeading,
     SignOffRequest,
     StartRequest,
     Step,
@@ -169,6 +172,46 @@ def get_instructions(db: Database) -> Instructions:
     """Get the agent's instructions, followed by the policy wording."""
     wording = db.execute("SELECT policy_wording FROM settings").fetchone()[0]
     return Instructions(text=f"{INSTRUCTIONS.read_text(encoding='utf-8')}\n{wording}")
+
+
+@app.get("/api/documents", operation_id="get_contents")
+def get_contents(db: Database) -> list[SectionHeading]:
+    """List the sections of the policy wording and the claims manual."""
+    rows = db.execute(
+        "SELECT document, number, title FROM sections ORDER BY document DESC, number"
+    ).fetchall()
+    return [SectionHeading(**dict(row)) for row in rows]
+
+
+@app.get("/api/documents/search", operation_id="search_documents")
+def search_documents(query: str, db: Database) -> list[SearchHit]:
+    """Find the paragraphs of the wording and the manual holding every query word."""
+    words = query.lower().split()
+    hits = []
+    rows = db.execute("SELECT * FROM sections ORDER BY document DESC, number")
+    for row in rows:
+        for paragraph in row["text"].split("\n\n"):
+            if words and all(word in paragraph.lower() for word in words):
+                hits.append(
+                    SearchHit(
+                        document=row["document"],
+                        number=row["number"],
+                        title=row["title"],
+                        paragraph=paragraph,
+                    )
+                )
+    return hits
+
+
+@app.get("/api/documents/{document}/sections/{number}", operation_id="read_section")
+def read_section(document: str, number: int, db: Database) -> Section:
+    """Read one section of the policy wording or the claims manual in full."""
+    row = db.execute(
+        "SELECT * FROM sections WHERE document = ? AND number = ?", (document, number)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Section {number} of {document} not found")
+    return Section(**dict(row))
 
 
 @app.get("/api/handlers", operation_id="list_handlers")
