@@ -4,9 +4,12 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "waiting_for_sign_off", "decided", "left_for_handler"
+]
 DecisionKind = Literal["approve", "decline", "refer"]
-StepKind = Literal["tool_call", "tool_result", "message"]
+StepKind = Literal["tool_call", "tool_result", "message", "read", "error"]
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 DocumentName = Literal["policy_wording", "claims_manual"]
 
 
@@ -64,6 +67,7 @@ class Claim(BaseModel):
     documents: list[Document]
     status: Status
     thread_id: str | None
+    attempts: int
     decision: Decision | None
     payment: Payment | None
 
@@ -127,7 +131,38 @@ class SearchHit(SectionHeading):
 
 
 class Instructions(BaseModel):
-    text: str
+    queue: str
+    claim: str
+
+
+class Todo(BaseModel):
+    content: str = Field(min_length=1)
+    status: TodoStatus
+
+
+class Run(BaseModel):
+    run_id: str
+    cap: int
+    started_at: str
+    finished_at: str | None
+    summary: str | None
+    todos: list[Todo]
+
+
+class RunRequest(BaseModel):
+    cap: int = Field(ge=1, description="The most claims the run may work")
+
+
+class TodosRequest(BaseModel):
+    todos: list[Todo]
+
+
+class FinishRequest(BaseModel):
+    summary: str = Field(min_length=1, description="The summary for the handlers")
+
+
+class ReleaseRequest(BaseModel):
+    reason: str = Field(min_length=1, description="What went wrong")
 
 
 class StartRequest(BaseModel):

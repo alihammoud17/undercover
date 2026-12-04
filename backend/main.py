@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
@@ -16,12 +17,16 @@ from backend.models import (
     ClaimSummary,
     Decision,
     DecisionRequest,
+    FinishRequest,
     Handler,
     Instructions,
     Payment,
     PaymentRequest,
     Policy,
     PreviousClaim,
+    ReleaseRequest,
+    Run,
+    RunRequest,
     SearchHit,
     Section,
     SectionHeading,
@@ -29,9 +34,12 @@ from backend.models import (
     StartRequest,
     Step,
     StepRequest,
+    Todo,
+    TodosRequest,
 )
 
-INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+INSTRUCTIONS = Path(__file__).parent / "instructions"
+MAX_ATTEMPTS = 2
 
 
 @asynccontextmanager
@@ -106,6 +114,7 @@ def to_claim(row: sqlite3.Row) -> Claim:
             "status": row["status"],
             "customer_name": row["customer_name"],
             "thread_id": row["thread_id"],
+            "attempts": row["attempts"],
             "decision": decision,
             "payment": payment,
         }
@@ -168,10 +177,12 @@ def get_claim_history(customer_id: str, db: Database) -> list[PreviousClaim]:
 
 
 @app.get("/api/instructions", operation_id="get_instructions")
-def get_instructions(db: Database) -> Instructions:
-    """Get the agent's instructions, followed by the policy wording."""
-    wording = db.execute("SELECT policy_wording FROM settings").fetchone()[0]
-    return Instructions(text=f"{INSTRUCTIONS.read_text(encoding='utf-8')}\n{wording}")
+def get_instructions() -> Instructions:
+    """Get the agent's instructions for running the queue and for working a claim."""
+    return Instructions(
+        queue=(INSTRUCTIONS / "queue.md").read_text(encoding="utf-8"),
+        claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
+    )
 
 
 @app.get("/api/documents", operation_id="get_contents")
@@ -295,6 +306,26 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Payment:
     return pay(db, claim_id, claim["payout"], None)
 
 
+@app.post("/api/claims/{claim_id}/release", operation_id="release_claim")
+def release_claim(claim_id: str, request: ReleaseRequest, db: Database) -> Claim:
+    """Release a failed, undecided claim: back to the queue, or left for a handler."""
+    claim = find_claim(db, claim_id)
+    if claim["status"] != "in_progress" or claim["decision"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} is not in progress and undecided")
+    attempts = claim["attempts"] + 1
+    status = "left_for_handler" if attempts >= MAX_ATTEMPTS else "waiting"
+    db.execute(
+        "INSERT INTO steps (claim_id, thread_id, kind, content, created_at)"
+        " VALUES (?, ?, 'error', ?, ?)",
+        (claim_id, claim["thread_id"], request.reason, now()),
+    )
+    db.execute(
+        "UPDATE claims SET status = ?, attempts = ? WHERE claim_id = ?",
+        (status, attempts, claim_id),
+    )
+    return to_claim(find_claim(db, claim_id))
+
+
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Claim:
     """Sign off a held payout as a handler, which pays it and decides the claim."""
@@ -315,3 +346,71 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
     pay(db, claim_id, claim["payout"], handler.name)
     db.execute("UPDATE claims SET status = 'decided' WHERE claim_id = ?", (claim_id,))
     return to_claim(find_claim(db, claim_id))
+
+
+def find_run(db: sqlite3.Connection, run_id: str) -> Run:
+    """Return one run with its to-do list, or raise a 404."""
+    row = db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Run {run_id} not found")
+    todos = db.execute(
+        "SELECT content, status FROM todos WHERE run_id = ? ORDER BY position",
+        (run_id,),
+    ).fetchall()
+    return Run(**dict(row), todos=[Todo(**dict(todo)) for todo in todos])
+
+
+def open_run(db: sqlite3.Connection, run_id: str) -> Run:
+    """Return a run that hasn't finished, or raise a 404 or 409."""
+    run = find_run(db, run_id)
+    if run.finished_at is not None:
+        raise HTTPException(409, f"Run {run_id} has finished")
+    return run
+
+
+@app.post("/api/runs", operation_id="start_run")
+def start_run(request: RunRequest, db: Database) -> Run:
+    """Start a run over the queue, capped at a number of claims."""
+    run_id = str(uuid.uuid4())
+    db.execute(
+        "INSERT INTO runs (run_id, cap, started_at) VALUES (?, ?, ?)",
+        (run_id, request.cap, now()),
+    )
+    return find_run(db, run_id)
+
+
+@app.put("/api/runs/{run_id}/todos", operation_id="update_todos")
+def update_todos(run_id: str, request: TodosRequest, db: Database) -> Run:
+    """Replace a run's to-do list."""
+    open_run(db, run_id)
+    db.execute("DELETE FROM todos WHERE run_id = ?", (run_id,))
+    db.executemany(
+        "INSERT INTO todos VALUES (?, ?, ?, ?)",
+        [
+            (run_id, position, todo.content, todo.status)
+            for position, todo in enumerate(request.todos)
+        ],
+    )
+    return find_run(db, run_id)
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: str, request: FinishRequest, db: Database) -> Run:
+    """Finish a run with its summary for the handlers."""
+    open_run(db, run_id)
+    db.execute(
+        "UPDATE runs SET finished_at = ?, summary = ? WHERE run_id = ?",
+        (now(), request.summary, run_id),
+    )
+    return find_run(db, run_id)
+
+
+@app.get("/api/runs/latest", operation_id="get_latest_run")
+def get_latest_run(db: Database) -> Run:
+    """Get the latest run, with its to-do list and summary."""
+    row = db.execute(
+        "SELECT run_id FROM runs ORDER BY started_at DESC, rowid DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "No run yet")
+    return find_run(db, row["run_id"])

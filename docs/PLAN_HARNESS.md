@@ -150,15 +150,15 @@ Split the wording and the manual into sections at seeding, add `get_contents`, `
 
 Add the `runs` and `todos` tables, `start_run`, `update_todos`, `finish_run` and `get_latest_run`. Add the `attempts` count, the `left_for_handler` state, the `read` and `error` step kinds, and `release_claim`. Split the instructions into `queue.md` and `claim.md`, and make `get_instructions` return both.
 
-- [ ] pytest covers every new rule, including each 404, 409 and 422
-- [ ] `start_run` with cap 5 returns a run id and an empty list; with cap 0 it returns 422. `get_latest_run` returns 404 on a fresh database and the run afterwards
-- [ ] `update_todos` with three items, then with the second item `done`, shows the second list in `get_latest_run`, in order. A status of `maybe` returns 422
-- [ ] `finish_run` records the summary and finish time; `update_todos` and `finish_run` after it return 409
-- [ ] Walked through with curl on `CLM-1005`: start it and release it with "Timed out". It is `waiting` with 1 attempt and an `error` step. Start and release it again: it is `left_for_handler` with 2 attempts, and `start_claim` now returns 409
-- [ ] `release_claim` on a waiting claim, or on a claim with a decision, returns 409 and changes nothing
-- [ ] `curl -s localhost:8000/api/instructions` returns `queue` and `claim`, and neither contains the policy wording
-- [ ] The OpenAPI test passes with the new operations
-- [ ] `npm run check` passes
+- [x] pytest covers every new rule, including each 404, 409 and 422
+- [x] `start_run` with cap 5 returns a run id and an empty list; with cap 0 it returns 422. `get_latest_run` returns 404 on a fresh database and the run afterwards
+- [x] `update_todos` with three items, then with the second item `done`, shows the second list in `get_latest_run`, in order. A status of `maybe` returns 422
+- [x] `finish_run` records the summary and finish time; `update_todos` and `finish_run` after it return 409
+- [x] Walked through with curl on `CLM-1005`: start it and release it with "Timed out". It is `waiting` with 1 attempt and an `error` step. Start and release it again: it is `left_for_handler` with 2 attempts, and `start_claim` now returns 409
+- [x] `release_claim` on a waiting claim, or on a claim with a decision, returns 409 and changes nothing
+- [x] `curl -s localhost:8000/api/instructions` returns `queue` and `claim`, and neither contains the policy wording
+- [x] The OpenAPI test passes with the new operations
+- [x] `npm run check` passes
 
 ## Phase 3: The claim agent
 

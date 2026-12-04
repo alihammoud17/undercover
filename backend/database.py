@@ -13,8 +13,7 @@ DATA = ROOT / "data"
 
 SCHEMA = """
 CREATE TABLE settings (
-    payout_approval_limit REAL NOT NULL,
-    policy_wording TEXT NOT NULL
+    payout_approval_limit REAL NOT NULL
 );
 CREATE TABLE handlers (
     handler_id TEXT PRIMARY KEY,
@@ -36,7 +35,8 @@ CREATE TABLE claims (
     customer_id TEXT NOT NULL REFERENCES customers,
     record TEXT NOT NULL,
     status TEXT NOT NULL,
-    thread_id TEXT
+    thread_id TEXT,
+    attempts INTEGER NOT NULL
 );
 CREATE TABLE decisions (
     claim_id TEXT PRIMARY KEY REFERENCES claims,
@@ -67,9 +67,24 @@ CREATE TABLE sections (
     text TEXT NOT NULL,
     PRIMARY KEY (document, number)
 );
+CREATE TABLE runs (
+    run_id TEXT PRIMARY KEY,
+    cap INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    summary TEXT
+);
+CREATE TABLE todos (
+    run_id TEXT NOT NULL REFERENCES runs,
+    position INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL,
+    PRIMARY KEY (run_id, position)
+);
 CREATE VIEW claim_view AS
 SELECT
     claims.claim_id, claims.record, claims.status, claims.thread_id,
+    claims.attempts,
     customers.name AS customer_name,
     decisions.decision, decisions.payout, decisions.section, decisions.reason,
     decisions.decided_at,
@@ -123,13 +138,11 @@ def seed(path: Path) -> dict[str, int]:
     customers = load("customers.json")
     policies = load("policies.json")
     claims = load("claims.json")
-    wording = (DATA / "policy_wording.md").read_text(encoding="utf-8")
     path.unlink(missing_ok=True)
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA)
         connection.execute(
-            "INSERT INTO settings VALUES (?, ?)",
-            (company["payout_approval_limit"], wording),
+            "INSERT INTO settings VALUES (?)", (company["payout_approval_limit"],)
         )
         connection.executemany(
             "INSERT INTO handlers VALUES (?, ?, ?, ?)",
@@ -147,7 +160,7 @@ def seed(path: Path) -> dict[str, int]:
             [(p["policy_id"], json.dumps(p)) for p in policies],
         )
         connection.executemany(
-            "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL)",
+            "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL, 0)",
             [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
         )
         for document, name in DOCUMENTS.items():
