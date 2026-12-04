@@ -42,7 +42,7 @@ export function RunPanel() {
           {run.summary && (
             <>
               <h3>Summary</h3>
-              <p className="story">{run.summary}</p>
+              <p className="story run-summary">{run.summary}</p>
             </>
           )}
         </>

@@ -2,7 +2,7 @@ import itertools
 
 from langchain_anthropic import ChatAnthropic
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from agent import __main__ as cli
 from agent import claim_agent
@@ -165,12 +165,60 @@ def test_an_agent_that_does_not_decide_has_failed(client):
     )
 
 
-def test_a_failure_after_the_decision_keeps_the_decision(client):
+def test_a_failure_after_the_decision_keeps_the_decision_and_pays(client):
     model = stub(decision("CLM-1001", "approve", 420.0), RuntimeError("Overloaded"))
-    assert work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  not paid"
+    assert work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
     assert claim["attempts"] == 0
+    assert claim["payment"]["amount"] == 420.0
+    steps = client.get("/api/claims/CLM-1001/steps").json()
+    assert steps[-1]["content"] == (
+        "The harness paid the approved payout of $420.00, which the agent had not paid."
+    )
+
+
+def test_a_payment_sent_with_the_decision_is_paid_once(client):
+    both = AIMessage(
+        content="",
+        tool_calls=[
+            {
+                "name": "record_decision",
+                "args": {
+                    "claim_id": "CLM-1001",
+                    "decision": "approve",
+                    "payout": 420.0,
+                    "section": "Wording section 3",
+                    "reason": "Covered.",
+                },
+                "id": "call-decide",
+            },
+            {
+                "name": "pay_claim",
+                "args": {"claim_id": "CLM-1001", "amount": 420.0},
+                "id": "call-pay",
+            },
+        ],
+    )
+    line = work_claim("CLM-1001", stub(both, reply("Approved.")))
+    assert line == "CLM-1001  approve  $420.00  paid"
+    assert client.get("/api/claims/CLM-1001").json()["payment"]["amount"] == 420.0
+
+
+def test_a_payment_the_harness_cannot_make_is_reported(monkeypatch, client):
+    def refuse(claim_id):
+        raise RuntimeError("The backend is down")
+
+    monkeypatch.setattr(claim_agent, "settle_payment", refuse)
+    model = stub(decision("CLM-1001", "approve", 420.0), reply("Approved."))
+    assert work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  not paid"
+
+
+def test_held_and_declined_claims_are_not_paid_by_the_harness(client):
+    work_claim("CLM-1002", stub(*decide("CLM-1002", "approve", 1350.0)))
+    work_claim("CLM-1003", stub(*decide("CLM-1003", "decline", 0)))
+    for claim_id in ("CLM-1002", "CLM-1003"):
+        assert client.get(f"/api/claims/{claim_id}").json()["payment"] is None
 
 
 def test_an_agent_that_never_stops_hits_the_call_limit(client):

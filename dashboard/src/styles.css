@@ -515,3 +515,8 @@ p {
 .step-error .step-label {
   color: var(--raspberry);
 }
+
+.run-summary {
+  white-space: pre-line;
+  max-width: 72ch;
+}

@@ -213,14 +213,14 @@ Add the Current run panel to the queue page, the Left for a handler state, the W
 
 Run the harness for real on five claims and update the documents.
 
-- [ ] Live: after `uv run -m backend.seed`, with `npm run dev` running and the queue page open, `uv run -m agent --limit 5` prints five claim lines, a summary and the run's tokens and cost
-- [ ] The total cost of every live run in the build, as recorded in `docs/STATUS.md`, is under $0.50
-- [ ] Live, in the browser: snapshots during the run show the to-do list filling in and items being ticked off, and the summary at the end
-- [ ] Live: afterwards, exactly five claims have been worked, 20 are `waiting`, and none is `in_progress`
-- [ ] Live: each worked claim has a decision with a section and a reason of two or three sentences, or is left for a handler with its `error` steps, and every approval over $1,000 is waiting for sign-off with no payment
-- [ ] Live, in the browser: each worked claim's page shows its steps and What the agent read, with at least one manual section
-- [ ] `docs/SPEC.md`, `docs/TECH_STACK.md` (the two agents and the middleware) and `docs/STATUS.md` (what's built, the commands, and the results of the live run) describe the product as it now is
-- [ ] `npm run check` passes
+- [x] Live: after `uv run -m backend.seed`, with `npm run dev` running and the queue page open, `uv run -m agent --limit 5` prints five claim lines, a summary and the run's tokens and cost
+- [x] The total cost of every live run in the build, as recorded in `docs/STATUS.md`, is under $0.50
+- [x] Live, in the browser: snapshots during the run show the to-do list filling in and items being ticked off, and the summary at the end
+- [x] Live: afterwards, exactly five claims have been worked, 20 are `waiting`, and none is `in_progress`
+- [x] Live: each worked claim has a decision with a section and a reason of two or three sentences, or is left for a handler with its `error` steps, and every approval over $1,000 is waiting for sign-off with no payment
+- [x] Live, in the browser: each worked claim's page shows its steps and What the agent read, with at least one manual section
+- [x] `docs/SPEC.md`, `docs/TECH_STACK.md` (the two agents and the middleware) and `docs/STATUS.md` (what's built, the commands, and the results of the live run) describe the product as it now is
+- [x] `npm run check` passes
 
 ## Not in this plan
 

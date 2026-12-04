@@ -78,6 +78,30 @@ def release_if_undecided(claim_id: str, reason: str) -> None:
         call_backend("POST", f"/api/claims/{claim_id}/release", {"reason": reason})
 
 
+def settle_payment(claim_id: str) -> None:
+    """Pay an approval within the limit that the agent left unpaid, once."""
+    claim = call_backend("GET", f"/api/claims/{claim_id}")
+    decision = claim["decision"]
+    if (
+        decision is None
+        or decision["decision"] != "approve"
+        or claim["status"] != "decided"
+        or claim["payment"] is not None
+    ):
+        return
+    payout = decision["payout"]
+    call_backend("POST", f"/api/claims/{claim_id}/payment", {"amount": payout})
+    call_backend(
+        "POST",
+        f"/api/claims/{claim_id}/steps",
+        {
+            "kind": "message",
+            "content": f"The harness paid the approved payout of ${payout:,.2f},"
+            " which the agent had not paid.",
+        },
+    )
+
+
 def report(claim_id: str, reason: str) -> str:
     """Build the claim's one-line report from its record in the backend."""
     claim = call_backend("GET", f"/api/claims/{claim_id}")
@@ -115,4 +139,8 @@ def work_claim(
         reason = str(error) or type(error).__name__
     finally:
         release_if_undecided(claim_id, reason)
+    try:
+        settle_payment(claim_id)
+    except Exception as error:  # an unpaid approval is reported as not paid
+        reason = str(error)
     return report(claim_id, reason)
