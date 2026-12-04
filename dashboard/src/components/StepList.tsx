@@ -60,7 +60,15 @@ function StepBody({ step }: Readonly<{ step: Step }>) {
   }
   return (
     <p>
-      <span className="step-label">Agent</span> {step.content}
+      <span className="step-label">{stepLabels[step.kind]}</span> {step.content}
     </p>
   );
 }
+
+const stepLabels: Record<Step["kind"], string> = {
+  tool_call: "Called",
+  tool_result: "Result",
+  message: "Agent",
+  read: "Read",
+  error: "Failed",
+};

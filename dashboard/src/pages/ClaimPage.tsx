@@ -5,6 +5,7 @@ import { StatusChip } from "../components/Chips";
 import { DecisionPanel } from "../components/DecisionPanel";
 import { Message } from "../components/Message";
 import { HistoryPanel, PolicyPanel } from "../components/PolicyPanels";
+import { ReadingPanel } from "../components/ReadingPanel";
 import { StepList } from "../components/StepList";
 import { date, label, money } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
@@ -35,6 +36,7 @@ export function ClaimPage() {
         </div>
         <div className="column">
           <DecisionPanel claim={claim} onSignedOff={reload} />
+          <ReadingPanel claimId={claim.claim_id} />
           <StepList claimId={claim.claim_id} />
           <PolicyPanel policyId={claim.policy_id} />
           <HistoryPanel customerId={claim.customer_id} />
@@ -71,6 +73,12 @@ function ClaimDetails({ claim }: Readonly<{ claim: Claim }>) {
           <dt>Amount claimed</dt>
           <dd className="mono">{money(claim.amount_claimed)}</dd>
         </div>
+        {claim.attempts > 0 && (
+          <div>
+            <dt>Failed attempts</dt>
+            <dd className="mono">{claim.attempts}</dd>
+          </div>
+        )}
       </dl>
       <h3>The customer's story</h3>
       <p className="story">{claim.story}</p>

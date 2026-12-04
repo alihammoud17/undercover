@@ -1,4 +1,4 @@
-import type { DecisionKind, Status } from "./api";
+import type { DecisionKind, Status, TodoStatus } from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -26,6 +26,11 @@ export function date(isoDate: string): string {
   return day.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+export function dateTime(isoTime: string): string {
+  const moment = new Date(isoTime);
+  return `${day.format(moment)}, ${clock.format(moment)}`;
+}
+
 export function time(isoTime: string): string {
   return clock.format(new Date(isoTime));
 }
@@ -40,6 +45,14 @@ export const statusLabels: Record<Status, string> = {
   in_progress: "In progress",
   waiting_for_sign_off: "Waiting for sign-off",
   decided: "Decided",
+  left_for_handler: "Left for a handler",
+};
+
+export const todoLabels: Record<TodoStatus, string> = {
+  to_do: "To do",
+  in_progress: "In progress",
+  done: "Done",
+  left_for_handler: "Left for a handler",
 };
 
 export const decisionLabels: Record<DecisionKind, string> = {

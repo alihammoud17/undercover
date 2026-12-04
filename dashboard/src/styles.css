@@ -174,23 +174,62 @@ p {
 }
 
 .status-decided,
-.decision-approve {
+.decision-approve,
+.todo-done {
   background: var(--sea-green);
 }
 
 .status-in_progress,
-.decision-refer {
+.decision-refer,
+.todo-in_progress {
   background: var(--marigold);
 }
 
 .status-waiting_for_sign_off,
-.decision-decline {
+.decision-decline,
+.todo-left_for_handler {
   background: var(--coral);
 }
 
-.status-waiting {
+.status-waiting,
+.todo-to_do {
   background: var(--cerulean);
   color: #ffffff;
+}
+
+.status-left_for_handler {
+  background: var(--raspberry);
+  color: #ffffff;
+}
+
+.run-panel {
+  margin-bottom: 20px;
+}
+
+.todos {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.todos li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.todos .chip {
+  min-width: 128px;
+  text-align: center;
+}
+
+.reads {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
 }
 
 .tiles {
@@ -471,4 +510,8 @@ p {
 
 .step details[open] summary code {
   display: none;
+}
+
+.step-error .step-label {
+  color: var(--raspberry);
 }

@@ -201,13 +201,13 @@ Build `agent/queue_agent.py`: the run, the release of claims stuck in progress, 
 
 Add the Current run panel to the queue page, the Left for a handler state, the What the agent read panel, attempts and `error` steps to the claim page, and the two sets of instructions to the instructions page.
 
-- [ ] vitest covers the run panel (no run yet, running, finished with a summary), each to-do status, the new claim state, the What the agent read panel, `error` steps and the two instruction sections, against a stubbed `fetch`
-- [ ] e2e, the to-do list shown: the test starts a run and writes a list through the API. Without a reload, the queue page shows the items; after the test marks one done and finishes the run, the page shows it done and the summary
-- [ ] e2e: after the test records a `read` step on a claim, its page lists it under What the agent read
-- [ ] Browser, with `browser_evaluate`: each to-do status chip and the Left for a handler state have the colors in the design, in light and dark mode
-- [ ] Browser, `/instructions`: "Running the queue" and "Working a claim", with no text box, input or edit button
-- [ ] Browser: `browser_console_messages` shows no errors on the queue, a claim and the instructions
-- [ ] `npm run check` passes
+- [x] vitest covers the run panel (no run yet, running, finished with a summary), each to-do status, the new claim state, the What the agent read panel, `error` steps and the two instruction sections, against a stubbed `fetch`
+- [x] e2e, the to-do list shown: the test starts a run and writes a list through the API. Without a reload, the queue page shows the items; after the test marks one done and finishes the run, the page shows it done and the summary
+- [x] e2e: after the test records a `read` step on a claim, its page lists it under What the agent read
+- [x] Browser, with `browser_evaluate`: each to-do status chip and the Left for a handler state have the colors in the design, in light and dark mode
+- [x] Browser, `/instructions`: "Running the queue" and "Working a claim", with no text box, input or edit button
+- [x] Browser: `browser_console_messages` shows no errors on the queue, a claim and the instructions
+- [x] `npm run check` passes
 
 ## Phase 6: A live run, and the documents
 
