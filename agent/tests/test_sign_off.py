@@ -80,6 +80,16 @@ def test_a_claim_stopped_before_its_pause_is_paid_once_signed_off(client, step):
     assert claim(client)["payment"]["amount"] == 1350.0
 
 
+def resume_through_the_service(*claim_ids):
+    """Ask the service to resume each claim, and wait until it has."""
+    with TestClient(service.app) as agent_service:
+        for claim_id in claim_ids:
+            url = f"/claims/{claim_id}/resume"
+            assert agent_service.post(url).status_code == 202
+        # A stop cancels what is queued, so wait for the worker to reach the end.
+        agent_service.app_state["worker"].submit(lambda: None).result()
+
+
 def test_the_service_resumes_a_signed_off_claim(client, monkeypatch):
     saver = InMemorySaver()
     paused(saver, stub(*decide("approve", 1350.0)))
@@ -87,15 +97,35 @@ def test_the_service_resumes_a_signed_off_claim(client, monkeypatch):
 
     monkeypatch.setattr(service, "checkpointer", lambda: nullcontext(saver))
     monkeypatch.setattr(service, "model", stub)
-    # Leaving the block waits for the worker to finish.
-    with TestClient(service.app) as agent_service:
-        assert agent_service.post("/claims/CLM-1002/resume").status_code == 202
+    resume_through_the_service("CLM-1002")
     assert claim(client)["status"] == "decided"
 
 
-def test_the_service_logs_a_claim_it_cant_resume(monkeypatch, caplog):
+def test_the_service_builds_its_graph_once_the_backend_is_up(client, monkeypatch):
+    saver = InMemorySaver()
+    for claim_id in ("CLM-1002", "CLM-1008"):
+        work(claim_id, stub(*decide("approve", 1350.0)), saver)
+        sign_off(client, claim_id)
+    built = []
+
+    def build(llm, saver):
+        built.append(llm)
+        if len(built) == 1:
+            raise ConnectionError("The backend isn't up yet")
+        return harness.claim_agent(llm, saver)
+
+    monkeypatch.setattr(service, "claim_agent", build)
+    monkeypatch.setattr(service, "checkpointer", lambda: nullcontext(saver))
     monkeypatch.setattr(service, "model", stub)
-    service.work("CLM-9999", InMemorySaver())
+    resume_through_the_service("CLM-1002", "CLM-1008", "CLM-1002")
+    # The first build failed, the second was kept for the third resume.
+    assert len(built) == 2
+    assert claim(client, "CLM-1002")["status"] == "decided"
+    assert claim(client, "CLM-1008")["status"] == "decided"
+
+
+def test_the_service_logs_a_claim_it_cant_resume(monkeypatch, caplog):
+    service.work("CLM-9999", lambda: harness.claim_agent(stub(), InMemorySaver()))
     assert "CLM-9999 could not be resumed" in caplog.text
 
 

@@ -1,6 +1,7 @@
 """Work the queue with the UnderCover Agent: uv run -m agent [--cap 5 | CLM-1001]"""
 
 import argparse
+import signal
 import sys
 
 from dotenv import load_dotenv
@@ -40,4 +41,7 @@ def main(args: list[str]) -> None:
 if __name__ == "__main__":
     load_dotenv(override=True)
     log_to_console()
+    # A run works each claim on a tool's thread, which Python's KeyboardInterrupt
+    # waits for. This ends the process at once, and the next run carries on.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     main(sys.argv[1:])

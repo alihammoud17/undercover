@@ -14,10 +14,12 @@ export function SignOffForm({
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setSending(true);
-    api.signOff(claimId, handlerId).then(onSignedOff, (reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : "Sign-off failed");
-      setSending(false);
-    });
+    api
+      .signOffClaim(claimId, handlerId)
+      .then(onSignedOff, (reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : "Sign-off failed");
+        setSending(false);
+      });
   }
 
   return (

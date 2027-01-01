@@ -1,54 +1,75 @@
+import uuid
+
 import pytest
-from langchain_core.callbacks import BaseCallbackHandler
+from langfuse import Langfuse
 from langgraph.checkpoint.memory import InMemorySaver
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agent import harness
 from agent.tests.stub_model import call, decide, stub
 
 
-class Handler(BaseCallbackHandler):
-    """Stands in for Langfuse's handler, and keeps what it would have traced."""
+@pytest.fixture(scope="module")
+def langfuse():
+    """A real Langfuse client that keeps its spans rather than sending them."""
+    exporter = InMemorySpanExporter()
+    client = Langfuse(
+        public_key="pk-test",
+        secret_key=uuid.uuid4().hex,
+        base_url="http://langfuse.invalid",
+        tracer_provider=TracerProvider(),
+        span_exporter=exporter,
+    )
+    yield client, exporter
+    client.shutdown()
 
-    models: list[tuple[str, str]]
-    tools: list[str]
 
-    def on_chat_model_start(self, serialized, messages, **kwargs):
-        metadata = kwargs["metadata"]
-        session = metadata["langfuse_session_id"], metadata["langfuse_trace_name"]
-        Handler.models.append(session)
-
-    def on_tool_start(self, serialized, input_str, **kwargs):
-        Handler.tools.append(serialized["name"])
-
-
-@pytest.fixture(autouse=True)
-def handler(monkeypatch):
-    """Set Langfuse's keys and trace with the stand-in."""
+@pytest.fixture
+def traced(monkeypatch, langfuse):
+    """Set Langfuse's key, and return what has been traced as (name, session, trace
+    name) for each span."""
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
-    monkeypatch.setattr(harness, "CallbackHandler", Handler)
-    Handler.models, Handler.tools = [], []
+    client, exporter = langfuse
+    exporter.clear()
+
+    def spans():
+        client.flush()
+        return [
+            (
+                span.name,
+                (span.attributes or {}).get("session.id"),
+                (span.attributes or {}).get("langfuse.trace.name"),
+            )
+            for span in exporter.get_finished_spans()
+        ]
+
+    return spans
 
 
-def session(client, claim_id):
+def assert_all_in_the_claims_session(client, spans, claim_id):
     thread_id = client.get(f"/api/claims/{claim_id}").json()["thread_id"]
-    return (f"{claim_id}-{thread_id}", claim_id)
+    assert {"get_claim", "record_decision"} <= {name for name, _, _ in spans}
+    assert {(session, trace) for _, session, trace in spans} == {
+        (f"{claim_id}-{thread_id}", claim_id)
+    }
 
 
-def test_a_claim_is_traced_in_its_own_session(client):
+def test_a_claim_is_traced_in_its_own_session(client, traced):
     model = stub(*decide("refer", 0))
     harness.work_claim("CLM-1003", harness.claim_agent(model, InMemorySaver()))
-    assert Handler.models == [session(client, "CLM-1003")] * len(model.prompts)
-    assert Handler.tools == ["get_claim", "record_decision"]
+    assert_all_in_the_claims_session(client, traced(), "CLM-1003")
 
 
-def test_a_claim_in_a_run_is_traced_but_the_queue_agent_is_not(client):
+def test_a_claim_in_a_run_is_traced_but_the_queue_agent_is_not(client, traced):
     queue_model = stub(call("work_claim", claim_id="CLM-1003"), "Done.", "Done.")
     claim_model = stub(*decide("refer", 0))
     harness.run_queue(1, queue_model, claim_model, InMemorySaver())
-    assert Handler.models == [session(client, "CLM-1003")] * len(claim_model.prompts)
-    assert "work_claim" not in Handler.tools
+    spans = traced()
+    assert_all_in_the_claims_session(client, spans, "CLM-1003")
+    assert "work_claim" not in {name for name, _, _ in spans}
 
 
-def test_no_keys_no_handler(monkeypatch):
-    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY")
-    assert harness.tracing("CLM-1003", "thread") == {}
+def test_no_keys_no_tracing():
+    with harness.tracing("CLM-1003", "thread") as config:
+        assert config == {}

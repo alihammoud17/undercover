@@ -1,8 +1,8 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend and the dashboard.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service and the dashboard, with `.env`, so the backend uses Supabase. `npm run seed` reseeds Supabase, and `uv run -m backend.seed` the SQLite file.
 
-`npm run check` runs every check:
+`npm run check` runs every check, on SQLite and with no network or `.env`:
 
 - Python: ruff (lint and format), pyright, and pytest with 80% coverage
 - TypeScript: ESLint, Prettier, tsc, and vitest with 80% coverage
@@ -49,4 +49,5 @@ The checks show that the code works, but not that it is fit to merge. Every code
 - Keep `docs/STATUS.md` up to date.
 - Never push.
 - Don't open `data/evals/` unless you're asked to.
+- Before a live run with the real model, reseed and cap the run at five claims.
 - Everything must work on Windows: write `package.json` scripts as `uv run` commands or `.mjs` files.

@@ -187,6 +187,6 @@ export const api = {
   getInstructions: () => request<Instructions>("/api/instructions"),
   listHandlers: () => request<Handler[]>("/api/handlers"),
   getLatestRun: () => request<Run | null>("/api/runs/latest"),
-  signOff: (claimId: string, handlerId: string) =>
+  signOffClaim: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),
 };

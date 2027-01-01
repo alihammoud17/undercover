@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useParams } from "react-router";
 import { ApiError, api, type Claim } from "../api";
 import { StatusChip } from "../components/Chips";
@@ -9,10 +9,17 @@ import { StepList } from "../components/StepList";
 import { date, label, money } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
 
+// Faster while a payment is due, so that it shows soon after its sign-off.
+const PAYMENT_REFRESH_MS = 500;
+
 export function ClaimPage() {
   const { claimId = "" } = useParams();
   const load = useCallback(() => api.getClaim(claimId), [claimId]);
-  const { data: claim, error, reload } = useLoad(load, REFRESH_MS);
+  const [paymentDue, setPaymentDue] = useState(false);
+  const refreshMs = paymentDue ? PAYMENT_REFRESH_MS : REFRESH_MS;
+  const { data: claim, error, reload } = useLoad(load, refreshMs);
+  const due = claim?.status === "in_progress" && claim.sign_off !== null;
+  if (due !== paymentDue) setPaymentDue(due);
 
   if (!claim) {
     if (error instanceof ApiError && error.status === 404)

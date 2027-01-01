@@ -12,7 +12,7 @@ We want an AI agent, the UnderCover Agent, to work the queue the way a handler d
 
 - read the claim, the customer's policy and claim history, and the sections of the policy wording and the claims manual it needs
 - approve, decline or refer the claim
-- work out the payout when it approves
+- work out the payout when it approves, with our payout rules
 - explain the decision in two or three sentences, along with the relevant section of the policy
 
 Our goal is to handle claims straight through, as accurately as our handlers do.
@@ -25,7 +25,10 @@ The agent works the queue in runs, organizing its own work:
 - The agent plans each run as a to-do list and keeps it up to date, with each item to do, in progress, done or left for a handler.
 - Each claim goes to a fresh helper that works that one claim from a clean start and reports back in a line: the decision and payout, or what went wrong. Every step on a claim is recorded on that claim.
 - For each claim the agent looks up the sections of the policy wording and the claims manual it needs, the way a handler would, rather than being handed whole documents.
-- Problems are put right automatically. One bad claim never stops the run or leaves a claim stuck in progress. A claim that fails before it is decided goes back in the queue to be tried again, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it hasn't missed a waiting claim within its cap.
+- Every approval is paid by the system: straight after the decision, or, when it needs a sign-off, as soon as a handler signs off. The agent stops and waits, keeping what it has worked out, and then picks the claim up from where it stopped. Until the payment is made the claim shows as in progress. If the agent isn't running when a handler signs off, it picks the claim up the next time it runs. The payment records who signed off and when.
+- Work survives a restart. If the agent is stopped partway through a claim, it carries on from where it got to the next time it runs, and that doesn't count as a new attempt. A run that was stopped is finished by the next run.
+- Problems are put right automatically. One bad claim never stops the run. A claim that fails with an error before it is decided goes back in the queue to start afresh, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it hasn't missed a waiting claim within its cap.
+- Everything the agent does on a claim can be found together in our tracing tool, before and after a sign-off.
 
 ## What the team needs to see
 

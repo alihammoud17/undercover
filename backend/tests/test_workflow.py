@@ -260,3 +260,8 @@ def test_a_claim_is_only_started_for_a_running_run(client):
     body["run_id"] = run_id
     assert client.post("/api/claims/CLM-1001/start", json=body).status_code == 409
     assert client.get("/api/claims/CLM-1001").json()["status"] == "waiting"
+
+
+def test_an_approval_that_rounds_to_nothing_is_refused(client):
+    start(client, "CLM-1001")
+    assert decide(client, "CLM-1001", "approve", 0.004).status_code == 422

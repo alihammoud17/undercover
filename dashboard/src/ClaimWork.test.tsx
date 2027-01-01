@@ -247,6 +247,26 @@ it("shows new steps and the decision as the agent works", async () => {
   expect(screen.getAllByText("Decided").length).toBeGreaterThan(0);
 });
 
+it("checks more often while a signed-off payment is due", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const signOff = { signed_off_by: "Dana Whitfield", signed_off_at: decidedAt };
+  const due: Claim = { ...held, status: "in_progress", sign_off: signOff };
+  const { routes, fetchMock } = showClaim(due);
+  expect(await screen.findByText(/The agent pays it next/)).toBeDefined();
+  const claimRequests = () =>
+    fetchMock.mock.calls.filter(([path]) => path === "/api/claims/CLM-1002")
+      .length;
+
+  routes["GET /api/claims/CLM-1002"] = approved;
+  await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS / 4));
+  expect(screen.getByText(/^Paid/).textContent).toBe("Paid $420.00");
+
+  // Paid, so it goes back to the usual pace.
+  const before = claimRequests();
+  await act(() => vi.advanceTimersByTimeAsync(REFRESH_MS / 2));
+  expect(claimRequests()).toBe(before);
+});
+
 it("lets a handler sign off a held payment", async () => {
   const { routes, fetchMock } = showClaim(held);
   const panel = await decisionPanel();

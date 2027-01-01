@@ -212,14 +212,14 @@ Add the `approval` node, the new sign-off, the agent's service, the backend's ca
 
 Update `docs/SPEC.md` (working the queue only), `docs/TECH_STACK.md`, `docs/PROCESS.md`, `docs/STATUS.md`, and sections 10 and 13 of `docs/CODE_STANDARDS.md`, which describe the middleware and three parts.
 
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] Live: after `npm run seed`, `uv run -m agent --cap 5` on the default model works five claims, and a claim over the limit is `waiting_for_sign_off`
-- [ ] Live, through the Playwright MCP server: sign that claim off on the dashboard. It shows as paid within five seconds, with the handler and the time
-- [ ] During that run and sign-off, `select count(*) from pg_stat_activity where usename = 'postgres'` through the Supabase MCP server never exceeds 12
-- [ ] Langfuse's API shows traces from before and after the sign-off in the held claim's session
-- [ ] Browser: the claim page in light and dark mode follows `docs/BRAND.md`, with no console errors
-- [ ] The four documents the brief names describe the product as built, and the Rules in `docs/SPEC.md` are unchanged
-- [ ] `npm run check` passes
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] Live: after `npm run seed`, `uv run -m agent --cap 5` on the default model works five claims, and a claim over the limit is `waiting_for_sign_off`
+- [x] Live, through the Playwright MCP server: sign that claim off on the dashboard. It shows as paid within five seconds, with the handler and the time
+- [x] During that run and sign-off, `select count(*) from pg_stat_activity where usename = 'postgres'` through the Supabase MCP server never exceeds 12
+- [x] Langfuse's API shows traces from before and after the sign-off in the held claim's session
+- [x] Browser: the claim page in light and dark mode follows `docs/BRAND.md`, with no console errors
+- [x] The four documents the brief names describe the product as built, and the Rules in `docs/SPEC.md` are unchanged
+- [x] `npm run check` passes
 
 ## Not in this plan
 

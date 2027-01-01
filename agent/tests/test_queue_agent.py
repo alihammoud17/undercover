@@ -336,6 +336,17 @@ def test_nothing_waiting(client, caplog):
     assert latest(client) is None
 
 
+def test_a_pause_for_sign_off_does_not_stop_the_run(client):
+    leave_waiting("CLM-1002", "CLM-1003")
+    queue_model = stub(work("CLM-1002"), work("CLM-1003"), done("Worked both."))
+    claim_model = stub(*decide("approve", 1350.0), *decide("refer", 0))
+    run_queue(None, queue_model, claim_model)
+    held = client.get("/api/claims/CLM-1002").json()
+    assert held["status"] == "waiting_for_sign_off"
+    assert client.get("/api/claims/CLM-1003").json()["status"] == "decided"
+    assert latest(client)["summary"] == "Worked both."
+
+
 def test_an_empty_summary_is_filled_in(client):
     leave_waiting("CLM-1001")
     run_queue(None, stub(work("CLM-1001"), done("")), stub(*decide("refer", 0)))

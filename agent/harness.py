@@ -28,6 +28,7 @@ from langchain_core.messages import (
 )
 from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_openai import ChatOpenAI
+from langfuse import propagate_attributes
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
@@ -269,18 +270,19 @@ def report(claim: dict[str, Any], reason: str | None) -> str:
     return line
 
 
-def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
+@contextmanager
+def tracing(claim_id: str, thread_id: str) -> Iterator[RunnableConfig]:
     """Trace a claim in Langfuse, when its keys are set, in one session for the claim
     and its thread."""
     if not os.getenv("LANGFUSE_PUBLIC_KEY"):
-        return {}
-    return {
-        "callbacks": [CallbackHandler()],
-        "metadata": {
-            "langfuse_session_id": f"{claim_id}-{thread_id}",
-            "langfuse_trace_name": claim_id,
-        },
-    }
+        yield {}
+        return
+    # Not the handler's metadata, which it ignores on a run nested in another, as a
+    # claim is in the queue agent's work_claim.
+    with propagate_attributes(
+        session_id=f"{claim_id}-{thread_id}", trace_name=claim_id
+    ):
+        yield {"callbacks": [CallbackHandler()]}
 
 
 def next_input(claim_id: str, saved: StateSnapshot) -> ClaimState | Command | None:
@@ -295,18 +297,19 @@ def next_input(claim_id: str, saved: StateSnapshot) -> ClaimState | Command | No
 
 def drive(claim_id: str, thread_id: str, agent: ClaimAgent) -> None:
     """Run the claim graph on its thread, from wherever it got to."""
-    config: RunnableConfig = tracing(claim_id, thread_id) | {
-        "configurable": {"thread_id": thread_id},
-        "recursion_limit": CLAIM_RECURSION_LIMIT,
-    }
-    saved = agent.get_state(config)
-    # The graph has ended when nothing is left of it. Not saved.next, which is also
-    # empty when a stop came between a node's writes and the next checkpoint.
-    if saved.values and not saved.tasks:
-        return
-    payload = next_input(claim_id, saved)
-    context = ClaimContext(claim_id)
-    agent.invoke(payload, config, context=context, durability="sync")
+    with tracing(claim_id, thread_id) as traced:
+        config: RunnableConfig = traced | {
+            "configurable": {"thread_id": thread_id},
+            "recursion_limit": CLAIM_RECURSION_LIMIT,
+        }
+        saved = agent.get_state(config)
+        # The graph has ended when nothing is left of it. Not saved.next, which is
+        # also empty when a stop came between a node's writes and the next checkpoint.
+        if saved.values and not saved.tasks:
+            return
+        payload = next_input(claim_id, saved)
+        context = ClaimContext(claim_id)
+        agent.invoke(payload, config, context=context, durability="sync")
 
 
 def take_up(claim_id: str, run_id: str | None) -> str:
@@ -322,7 +325,11 @@ def take_up(claim_id: str, run_id: str | None) -> str:
 
 def work_claim(claim_id: str, agent: ClaimAgent, run_id: str | None = None) -> str:
     """Start or carry on with one claim, and report how it ended."""
-    thread_id = take_up(claim_id, run_id)
+    return finish(claim_id, take_up(claim_id, run_id), agent)
+
+
+def finish(claim_id: str, thread_id: str, agent: ClaimAgent) -> str:
+    """Take a claim in progress as far as it goes on its thread, and report it."""
     reason = None
     try:
         drive(claim_id, thread_id, agent)
@@ -338,16 +345,17 @@ def work_claim(claim_id: str, agent: ClaimAgent, run_id: str | None = None) -> s
     return line
 
 
-def carry_on(claim_id: str, agent: ClaimAgent) -> None:
-    """Carry on with a claim, unless another process has finished it meanwhile."""
-    if api.get_claim(claim_id)["status"] == "in_progress":
-        work_claim(claim_id, agent)
+def carry_on(claim: dict[str, Any], agent: ClaimAgent) -> None:
+    """Carry on with a claim just read, unless it has been finished meanwhile."""
+    if claim["status"] == "in_progress":
+        finish(claim["claim_id"], claim["thread_id"], agent)
 
 
 def resume_claim(claim_id: str, agent: ClaimAgent) -> None:
     """Carry on with a claim that a handler has signed off."""
-    if api.get_claim(claim_id)["sign_off"]:
-        carry_on(claim_id, agent)
+    claim = api.get_claim(claim_id)
+    if claim["sign_off"]:
+        carry_on(claim, agent)
 
 
 def waiting() -> list[str]:
@@ -360,7 +368,7 @@ def resume_claims(agent: ClaimAgent) -> None:
     """Carry on with every claim that was stopped partway."""
     for claim in api.list_claims():
         if claim["status"] == "in_progress":
-            carry_on(claim["claim_id"], agent)
+            carry_on(api.get_claim(claim["claim_id"]), agent)
 
 
 def missed(run: RunContext) -> list[str]:
