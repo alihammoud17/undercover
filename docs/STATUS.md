@@ -33,6 +33,7 @@ The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are
 
 - Phase 1: `backend/payout.py` holds the payout rules, `work_out_payout` is a backend operation, and the claim agent has it as a tool. Reseed an older `undercover.db` before running.
 - Phase 2: each claim is traced in Langfuse when `LANGFUSE_PUBLIC_KEY` is set, in a session named `<claim_id>-<thread_id>`.
+- Phase 3: the backend uses SQLAlchemy Core: Supabase (schema `undercover`) when `DATABASE_URL` is in its environment, as under `npm run dev`, and otherwise SQLite. `npm run seed` reseeds Supabase, and `uv run -m backend.seed` the SQLite file. Reseed an older database before running.
 
 ## Review of the harness
 

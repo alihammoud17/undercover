@@ -12,7 +12,8 @@ export default defineConfig({
       command:
         "uv run -m backend.seed && uv run -m uvicorn backend.main:app --port 8001",
       url: "http://127.0.0.1:8001/api/health",
-      env: { UNDERCOVER_DB: "e2e/undercover.db" },
+      // Empty, so a DATABASE_URL in the shell never reseeds Supabase.
+      env: { UNDERCOVER_DB: "e2e/undercover.db", DATABASE_URL: "" },
     },
     {
       command: "npx vite dashboard --port 5174 --strictPort",

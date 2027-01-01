@@ -166,14 +166,14 @@ Add `backend/payout.py`, seed `data/plans.json`, add `work_out_payout` and its t
 
 Move the backend to SQLAlchemy Core. The behavior doesn't change in this phase.
 
-- [ ] The existing tests pass on SQLite with `.env` moved out of the way
-- [ ] `grep -rn sqlite3 backend --include=*.py` finds nothing
-- [ ] A test compiles the tables for Postgres and finds no `REAL` column
-- [ ] `npm run seed` prints the counts and `into Supabase`, and a second run does the same
-- [ ] Through the Supabase MCP server, schema `undercover` holds our tables with 25 claims, and `public` holds none of them
-- [ ] With `npm run dev`, `curl -s localhost:8000/api/claims` returns 25 claims, and `/api/documents/claims_manual/sections/9` returns "Repeat claims"
-- [ ] `uv run -m backend.seed` still builds `undercover.db`
-- [ ] `npm run check` passes
+- [x] The existing tests pass on SQLite with `.env` moved out of the way
+- [x] `grep -rn sqlite3 backend --include=*.py` finds nothing
+- [x] A test compiles the tables for Postgres and finds no `REAL` column
+- [x] `npm run seed` prints the counts and `into Supabase`, and a second run does the same
+- [x] Through the Supabase MCP server, schema `undercover` holds our tables with 25 claims, and `public` holds none of them
+- [x] With `npm run dev`, `curl -s localhost:8000/api/claims` returns 25 claims, and `/api/documents/claims_manual/sections/9` returns "Repeat claims"
+- [x] `uv run -m backend.seed` still builds `undercover.db`
+- [x] `npm run check` passes
 
 ## Phase 4: The claim graph and restarts
 

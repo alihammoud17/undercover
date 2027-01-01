@@ -1,16 +1,15 @@
 """Rebuild the database from data/, with: uv run -m backend.seed"""
 
-from backend.database import database_path, seed
+from backend.database import database_name, engine, seed
 
 
 def main() -> None:
     """Rebuild the database and say what it holds."""
-    path = database_path()
-    counts = seed(path)
+    counts = seed(engine())
     print(
         f"Seeded {counts['claims']} claims, {counts['policies']} policies, "
         f"{counts['customers']} customers and {counts['handlers']} handlers "
-        f"into {path.name}"
+        f"into {database_name()}"
     )
 
 
