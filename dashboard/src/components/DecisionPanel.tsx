@@ -12,11 +12,33 @@ function progress(claim: Claim): string {
   return "The agent hasn't started on this claim.";
 }
 
+function PaymentLine({ claim }: Readonly<{ claim: Claim }>) {
+  const { decision, sign_off: signOff, payment } = claim;
+
+  if (payment)
+    return (
+      <p className="payment">
+        Paid <span className="mono">{money(payment.amount)}</span>
+        {signOff &&
+          `, signed off by ${signOff.signed_off_by} at ${time(signOff.signed_off_at)}`}
+      </p>
+    );
+  if (claim.status !== "in_progress" || decision?.decision !== "approve")
+    return null;
+  if (!signOff) return <p className="payment">Not paid yet</p>;
+  return (
+    <p className="payment">
+      Signed off by {signOff.signed_off_by} at {time(signOff.signed_off_at)}.
+      The agent pays it next.
+    </p>
+  );
+}
+
 export function DecisionPanel({
   claim,
   onSignedOff,
 }: Readonly<{ claim: Claim; onSignedOff: () => void }>) {
-  const { decision, payment } = claim;
+  const { decision } = claim;
 
   return (
     <section className="panel" aria-labelledby="decision-title">
@@ -35,17 +57,7 @@ export function DecisionPanel({
           <p className="small muted">Decided at {time(decision.decided_at)}</p>
         </>
       )}
-      {payment && (
-        <p className="payment">
-          Paid <span className="mono">{money(payment.amount)}</span>
-          {payment.signed_off_by && `, signed off by ${payment.signed_off_by}`}
-        </p>
-      )}
-      {decision?.decision === "approve" &&
-        !payment &&
-        claim.status === "in_progress" && (
-          <p className="payment">Not paid yet</p>
-        )}
+      <PaymentLine claim={claim} />
       {decision && claim.status === "waiting_for_sign_off" && (
         <div className="sign-off">
           <p>

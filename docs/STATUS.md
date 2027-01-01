@@ -35,6 +35,7 @@ The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are
 - Phase 2: each claim is traced in Langfuse when `LANGFUSE_PUBLIC_KEY` is set, in a session named `<claim_id>-<thread_id>`.
 - Phase 3: the backend uses SQLAlchemy Core: Supabase (schema `undercover`) when `DATABASE_URL` is in its environment, as under `npm run dev`, and otherwise SQLite. `npm run seed` reseeds Supabase, and `uv run -m backend.seed` the SQLite file. Reseed an older database before running.
 - Phase 4: the claim agent is a LangGraph graph saved after every step in Supabase, so `uv run -m agent` needs `DATABASE_URL` in `.env`. It carries on with claims and runs that were stopped. Reseed an older database before running.
+- Phase 5: a payout over the limit pauses the graph. A sign-off records who and when, and the backend tells the agent's service (`agent/service.py`, port 8002, started by `npm run dev`), which pays it. A sign-off made while the service is down is picked up by the next run. Reseed an older database before running.
 
 ## Review of the harness
 

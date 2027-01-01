@@ -37,7 +37,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolInvocationError
 from langgraph.runtime import Runtime
-from langgraph.types import Command
+from langgraph.types import Command, StateSnapshot, interrupt
 from psycopg import Connection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
@@ -184,6 +184,14 @@ def check_claim(
     return {"claim": api.get_claim(runtime.context.claim_id)}
 
 
+def approval(state: ClaimState, runtime: Runtime[ClaimContext]) -> None:
+    """Wait for a handler's sign-off, if the backend says the claim still needs one.
+    A resumed node runs again from the top, so nothing else happens here."""
+    claim = api.get_claim(runtime.context.claim_id)
+    if claim["status"] == "waiting_for_sign_off":
+        interrupt({"claim_id": claim["claim_id"]})
+
+
 def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> None:
     """Pay the approved payout."""
     claim_id = runtime.context.claim_id
@@ -201,12 +209,15 @@ def after_agent(state: ClaimState) -> str:
 
 
 def after_check(state: ClaimState) -> str:
-    """Carry on deciding, pay an approval, or stop."""
+    """Carry on deciding, pay an approval, after its sign-off if it needs one, or
+    stop."""
     claim = state.get("claim", {})
     if claim["decision"] is None:
         return "agent"
+    if claim["status"] == "waiting_for_sign_off":
+        return "approval"
     approved = claim["decision"]["decision"] == "approve"
-    # A held payout waits for a handler, and a paid claim is already decided.
+    # A paid claim is already decided.
     return "pay" if approved and claim["status"] == "in_progress" else END
 
 
@@ -221,11 +232,13 @@ def claim_agent(llm: BaseChatModel, saver: BaseCheckpointSaver) -> ClaimAgent:
     graph.add_node("agent", ask_model)
     graph.add_node("tools", tools)
     graph.add_node("check", check_claim)
+    graph.add_node("approval", approval)
     graph.add_node("pay", pay)
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", after_agent, ["tools", END])
     graph.add_edge("tools", "check")
-    graph.add_conditional_edges("check", after_check, ["agent", "pay", END])
+    graph.add_conditional_edges("check", after_check, ["agent", "approval", "pay", END])
+    graph.add_edge("approval", "pay")
     graph.add_edge("pay", END)
     return graph.compile(checkpointer=saver)
 
@@ -270,6 +283,16 @@ def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
     }
 
 
+def next_input(claim_id: str, saved: StateSnapshot) -> ClaimState | Command | None:
+    """Return what carries the graph on from what is saved."""
+    if not saved.values:
+        return {"messages": [HumanMessage(f"Claim {claim_id}")], "model_calls": 0}
+    if any(task.name == "approval" for task in saved.tasks):
+        return Command(resume=True)
+    # None carries on from the last step saved.
+    return None
+
+
 def drive(claim_id: str, thread_id: str, agent: ClaimAgent) -> None:
     """Run the claim graph on its thread, from wherever it got to."""
     config: RunnableConfig = tracing(claim_id, thread_id) | {
@@ -281,12 +304,7 @@ def drive(claim_id: str, thread_id: str, agent: ClaimAgent) -> None:
     # empty when a stop came between a node's writes and the next checkpoint.
     if saved.values and not saved.tasks:
         return
-    start: ClaimState = {
-        "messages": [HumanMessage(f"Claim {claim_id}")],
-        "model_calls": 0,
-    }
-    # None carries on from the last step saved.
-    payload = None if saved.values else start
+    payload = next_input(claim_id, saved)
     context = ClaimContext(claim_id)
     agent.invoke(payload, config, context=context, durability="sync")
 
@@ -320,6 +338,18 @@ def work_claim(claim_id: str, agent: ClaimAgent, run_id: str | None = None) -> s
     return line
 
 
+def carry_on(claim_id: str, agent: ClaimAgent) -> None:
+    """Carry on with a claim, unless another process has finished it meanwhile."""
+    if api.get_claim(claim_id)["status"] == "in_progress":
+        work_claim(claim_id, agent)
+
+
+def resume_claim(claim_id: str, agent: ClaimAgent) -> None:
+    """Carry on with a claim that a handler has signed off."""
+    if api.get_claim(claim_id)["sign_off"]:
+        carry_on(claim_id, agent)
+
+
 def waiting() -> list[str]:
     """Return the ids of the claims waiting in the queue, oldest submitted first."""
     claims = sorted(api.list_claims(), key=lambda claim: claim["submitted_on"])
@@ -330,7 +360,7 @@ def resume_claims(agent: ClaimAgent) -> None:
     """Carry on with every claim that was stopped partway."""
     for claim in api.list_claims():
         if claim["status"] == "in_progress":
-            work_claim(claim["claim_id"], agent)
+            carry_on(claim["claim_id"], agent)
 
 
 def missed(run: RunContext) -> list[str]:

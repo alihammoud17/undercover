@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import update
 
-from backend import tables
+from backend import agent_service, tables
 from backend.database import engine
 from backend.tests.claim_requests import decide, fail, pay, sign_off, start
 
@@ -182,14 +182,30 @@ def test_over_the_limit_waits_for_sign_off(client):
     assert client.get("/api/claims/CLM-1002").json()["payment"] is None
 
 
-def test_sign_off(client):
+def test_sign_off(client, monkeypatch):
+    saved_when_told = []
+
+    def told(claim_id):
+        saved_when_told.append(client.get(f"/api/claims/{claim_id}").json()["status"])
+
+    monkeypatch.setattr(agent_service, "resume_claim", told)
     start(client, "CLM-1002")
     decide(client, "CLM-1002", "approve", 1350.0)
     assert sign_off(client, "CLM-1002", "HND-99").status_code == 404
+    assert saved_when_told == []
+
     claim = sign_off(client, "CLM-1002", "HND-01").json()
-    assert claim["status"] == "decided"
-    assert claim["payment"]["amount"] == 1350.0
-    assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
+    assert claim["status"] == "in_progress"
+    assert claim["sign_off"]["signed_off_by"] == "Dana Whitfield"
+    assert claim["payment"] is None
+    # The agent hears of it only once it is saved.
+    assert saved_when_told == ["in_progress"]
+    assert sign_off(client, "CLM-1002", "HND-01").status_code == 409
+
+    paid = pay(client, "CLM-1002", 1350.0).json()
+    assert paid["status"] == "decided"
+    assert paid["payment"]["signed_off_by"] == "Dana Whitfield"
+    assert paid["payment"]["signed_off_at"] == claim["sign_off"]["signed_off_at"]
     assert sign_off(client, "CLM-1002", "HND-01").status_code == 409
 
 

@@ -72,6 +72,7 @@ export const claim: Claim = {
   thread_id: null,
   attempts: 0,
   decision: null,
+  sign_off: null,
   payment: null,
 };
 

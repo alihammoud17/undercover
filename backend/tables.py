@@ -79,7 +79,13 @@ payments = Table(
     Column("claim_id", ForeignKey("claims.claim_id"), primary_key=True),
     Column("amount", Double, nullable=False),
     Column("paid_at", Text, nullable=False),
-    Column("signed_off_by", Text),
+)
+sign_offs = Table(
+    "sign_offs",
+    metadata,
+    Column("claim_id", ForeignKey("claims.claim_id"), primary_key=True),
+    Column("signed_off_by", Text, nullable=False),
+    Column("signed_off_at", Text, nullable=False),
 )
 steps = Table(
     "steps",
@@ -111,7 +117,7 @@ todos = Table(
     Column("status", Text, nullable=False),
 )
 
-# Each claim with its customer's name, decision and payment.
+# Each claim with its customer's name, decision, sign-off and payment.
 claim_view = select(
     claims.c.claim_id,
     claims.c.record,
@@ -126,5 +132,8 @@ claim_view = select(
     decisions.c.decided_at,
     payments.c.amount,
     payments.c.paid_at,
-    payments.c.signed_off_by,
-).select_from(claims.join(customers).outerjoin(decisions).outerjoin(payments))
+    sign_offs.c.signed_off_by,
+    sign_offs.c.signed_off_at,
+).select_from(
+    claims.join(customers).outerjoin(decisions).outerjoin(payments).outerjoin(sign_offs)
+)

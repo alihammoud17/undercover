@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from sqlalchemy import (
     Column,
     Connection,
@@ -19,7 +19,7 @@ from sqlalchemy import (
     update,
 )
 
-from backend import tables
+from backend import agent_service, tables
 from backend.database import engine, seed
 from backend.documents import contents, search, sections, titles
 from backend.models import (
@@ -42,6 +42,7 @@ from backend.models import (
     RunRequest,
     Section,
     SectionMatch,
+    SignOff,
     SignOffRequest,
     StartRequest,
     Step,
@@ -72,7 +73,7 @@ def database() -> Iterator[Connection]:
         yield connection
 
 
-# Committed before the response is sent.
+# Committed before the response is sent, and before any background task runs.
 Database = Annotated[Connection, Depends(database, scope="function")]
 
 
@@ -156,6 +157,9 @@ def to_claim(row: RowMapping) -> Claim:
     decision = None
     if row["decision"] is not None:
         decision = Decision(**{field: row[field] for field in Decision.model_fields})
+    sign_off = None
+    if row["signed_off_at"] is not None:
+        sign_off = SignOff(**{field: row[field] for field in SignOff.model_fields})
     payment = None
     if row["paid_at"] is not None:
         payment = Payment(**{field: row[field] for field in Payment.model_fields})
@@ -167,19 +171,10 @@ def to_claim(row: RowMapping) -> Claim:
             "thread_id": row["thread_id"],
             "attempts": row["attempts"],
             "decision": decision,
+            "sign_off": sign_off,
             "payment": payment,
         }
     )
-
-
-def pay(
-    db: Connection, claim_id: str, amount: float, signed_off_by: str | None
-) -> None:
-    """Record a payment on a claim, which decides it."""
-    payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
-    values = {"claim_id": claim_id, **payment.model_dump()}
-    db.execute(insert(tables.payments).values(values))
-    set_claim(db, claim_id, status="decided")
 
 
 def add_step(
@@ -376,7 +371,7 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
     claim = lock_claim(db, claim_id)
     if claim["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} has not been approved")
-    if claim["status"] == "waiting_for_sign_off":
+    if claim["signed_off_at"] is None and claim["payout"] > approval_limit(db):
         raise HTTPException(
             403,
             f"A payout over {dollars(approval_limit(db))} needs a handler's sign-off",
@@ -387,13 +382,17 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
         )
     # A repeat of the payment already recorded is done, and records nothing.
     if claim["paid_at"] is None:
-        pay(db, claim_id, claim["payout"], None)
+        payment = {"claim_id": claim_id, "amount": claim["payout"], "paid_at": now()}
+        db.execute(insert(tables.payments).values(payment))
+        set_claim(db, claim_id, status="decided")
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
-def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Claim:
-    """Sign off a held payout as a handler, which pays it and decides the claim."""
+def sign_off_claim(
+    claim_id: str, request: SignOffRequest, db: Database, tasks: BackgroundTasks
+) -> Claim:
+    """Sign off a held payout as a handler, and tell the agent to pay it."""
     claim = lock_claim(db, claim_id)
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
@@ -406,7 +405,14 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
             403,
             f"{handler.name} can't sign off payouts over {dollars(approval_limit(db))}",
         )
-    pay(db, claim_id, claim["payout"], handler.name)
+    values = {
+        "claim_id": claim_id,
+        "signed_off_by": handler.name,
+        "signed_off_at": now(),
+    }
+    db.execute(insert(tables.sign_offs).values(values))
+    set_claim(db, claim_id, status="in_progress")
+    tasks.add_task(agent_service.resume_claim, claim_id)
     return to_claim(find_claim(db, claim_id))
 
 

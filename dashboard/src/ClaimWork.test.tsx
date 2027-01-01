@@ -94,7 +94,12 @@ const approved: Claim = {
   status: "decided",
   thread_id: "t-1",
   decision: approval,
-  payment: { amount: 420, paid_at: decidedAt, signed_off_by: null },
+  payment: {
+    amount: 420,
+    paid_at: decidedAt,
+    signed_off_by: null,
+    signed_off_at: null,
+  },
 };
 
 const held: Claim = {
@@ -253,24 +258,22 @@ it("lets a handler sign off a held payment", async () => {
   expect(await within(select).findByText("Dana Whitfield")).toBeDefined();
   expect(within(select).queryByText("Sam Trainee")).toBeNull();
 
+  const signOff = {
+    signed_off_by: "Dana Whitfield",
+    signed_off_at: decidedAt,
+  };
   const signedOff: Claim = {
     ...held,
-    status: "decided",
-    payment: {
-      amount: 1350,
-      paid_at: decidedAt,
-      signed_off_by: "Dana Whitfield",
-    },
+    status: "in_progress",
+    sign_off: signOff,
   };
   routes["POST /api/claims/CLM-1002/sign-off"] = signedOff;
   fireEvent.change(select, { target: { value: "HND-01" } });
   routes["GET /api/claims/CLM-1002"] = signedOff;
   fireEvent.click(button);
 
-  const payment = await panel.findByText(/signed off by Dana Whitfield/);
-  expect(payment.textContent).toBe(
-    "Paid $1,350.00, signed off by Dana Whitfield",
-  );
+  const line = await panel.findByText(/^Signed off by Dana Whitfield at/);
+  expect(line.textContent).toMatch(/The agent pays it next\.$/);
   const [, init] = fetchMock.mock.calls.find(
     ([path, request]) =>
       path === "/api/claims/CLM-1002/sign-off" && request?.method === "POST",
@@ -291,5 +294,22 @@ it("shows why a sign-off was refused", async () => {
   fireEvent.click(panel.getByRole("button", { name: "Sign off" }));
   expect((await panel.findByRole("alert")).textContent).toBe(
     "Claim CLM-1002 is not waiting for sign-off",
+  );
+});
+
+it("shows who signed off a payment and when", async () => {
+  showClaim({
+    ...approved,
+    sign_off: { signed_off_by: "Dana Whitfield", signed_off_at: decidedAt },
+    payment: {
+      amount: 1350,
+      paid_at: decidedAt,
+      signed_off_by: "Dana Whitfield",
+      signed_off_at: decidedAt,
+    },
+  });
+  const panel = await decisionPanel();
+  expect(panel.getByText(/^Paid/).textContent).toMatch(
+    /^Paid \$1,350\.00, signed off by Dana Whitfield at .+/,
   );
 });

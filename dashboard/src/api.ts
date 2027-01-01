@@ -42,10 +42,16 @@ export interface Decision {
   decided_at: string;
 }
 
+export interface SignOff {
+  signed_off_by: string;
+  signed_off_at: string;
+}
+
 export interface Payment {
   amount: number;
   paid_at: string;
   signed_off_by: string | null;
+  signed_off_at: string | null;
 }
 
 export interface Claim {
@@ -66,6 +72,7 @@ export interface Claim {
   thread_id: string | null;
   attempts: number;
   decision: Decision | null;
+  sign_off: SignOff | null;
   payment: Payment | null;
 }
 

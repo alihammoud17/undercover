@@ -49,7 +49,7 @@ flowchart TD
 - **`agent`** calls the model, records its text and tool calls as steps, and raises after 30 calls. The count is in the state, so it holds across a restart.
 - **`tools`** is LangGraph's `ToolNode`. Its `wrap_tool_call` records each result and reading step, and its `handle_tool_errors` returns refusals and bad arguments to the model. Any other error stops the graph.
 - **`check`** reads the claim from the backend.
-- **`approval`** calls `interrupt()` and nothing else, because a resumed node runs again from the top.
+- **`approval`** calls `interrupt()` if the backend says the claim still waits for a sign-off, and does nothing else, because a resumed node runs again from the top.
 - **`pay`** calls `pay_claim` with the approved payout and records the call and its result.
 - Every call uses `durability="sync"` and an explicit recursion limit that allows 30 model calls.
 
@@ -141,7 +141,7 @@ Dependencies go one way: `service` and `__main__` → `harness` → `tools` → 
 
 ### Known limit
 
-Don't start `uv run -m agent` while another run or claim is being worked. The second process would treat those claims as stopped. Decisions and payments still can't repeat. This is the same limit as today.
+A handler who signs off in the second or two before the graph reaches its pause can have the service resume a claim the run is still working; steps may then show twice. Don't start `uv run -m agent` while another run or claim is being worked. The second process would treat those claims as stopped. Decisions and payments still can't repeat. This is the same limit as today.
 
 ## Phase 1: The payout rules
 
@@ -196,17 +196,17 @@ Replace `create_agent` for claims with the graph and its checkpointer, add the `
 
 Add the `approval` node, the new sign-off, the agent's service, the backend's call to it, the dashboard changes and the stand-in for the end-to-end tests.
 
-- [ ] Stub test: an approval over the limit stops at `approval` with no payment, and the claim is `waiting_for_sign_off`
-- [ ] Stub test: after a sign-off, resuming pays once, with the handler and the time. Resuming again changes nothing
-- [ ] Stub test: a sign-off made while the agent was away is picked up by the next run
-- [ ] Stub test: a claim stopped between the decision and the pause, then signed off, is paid
-- [ ] pytest: paying over the limit without a sign-off is a 403. The sign-off is saved before the agent is called, and stands when the call fails
-- [ ] A test of the service: `resume_claim` returns 202 and the claim is paid
-- [ ] vitest: the claim page shows the sign-off form, then "Signed off by" while in progress, then the payment with the handler and the time
-- [ ] e2e: signing off shows In progress, the stand-in on port 8003 has received the claim id, and a payment through the API then shows as paid
-- [ ] `grep -rn 8002 backend agent dashboard/src` finds the address once in `backend/agent_service.py` and nowhere else
-- [ ] `npm run dev` starts all three, and `curl -s localhost:8002/openapi.json` lists `resume_claim`
-- [ ] `npm run check` passes
+- [x] Stub test: an approval over the limit stops at `approval` with no payment, and the claim is `waiting_for_sign_off`
+- [x] Stub test: after a sign-off, resuming pays once, with the handler and the time. Resuming again changes nothing
+- [x] Stub test: a sign-off made while the agent was away is picked up by the next run
+- [x] Stub test: a claim stopped between the decision and the pause, then signed off, is paid
+- [x] pytest: paying over the limit without a sign-off is a 403. The sign-off is saved before the agent is called, and stands when the call fails
+- [x] A test of the service: `resume_claim` returns 202 and the claim is paid
+- [x] vitest: the claim page shows the sign-off form, then "Signed off by" while in progress, then the payment with the handler and the time
+- [x] e2e: signing off shows In progress, the stand-in on port 8003 has received the claim id, and a payment through the API then shows as paid
+- [x] `grep -rn 8002 backend agent dashboard/src` finds the address once in `backend/agent_service.py` and nowhere else
+- [x] `npm run dev` starts all three, and `curl -s localhost:8002/openapi.json` lists `resume_claim`
+- [x] `npm run check` passes
 
 ## Phase 6: The live trial and the documents
 

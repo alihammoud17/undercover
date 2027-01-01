@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import agent_service
 from backend.database import engine, seed
 from backend.main import app
 
@@ -17,6 +18,14 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setenv("UNDERCOVER_DB", str(path))
     seed(engine())
     return path
+
+
+@pytest.fixture(autouse=True)
+def resumed(monkeypatch):
+    """The claims the backend asked the agent to resume. No test reaches a service."""
+    claim_ids = []
+    monkeypatch.setattr(agent_service, "resume_claim", claim_ids.append)
+    return claim_ids
 
 
 @pytest.fixture
