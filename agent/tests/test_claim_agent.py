@@ -116,6 +116,25 @@ def test_reading_a_section_is_recorded(client):
     assert [s for s in steps if s[0] == "reading"] == [steps[2]]
 
 
+def test_the_payout_is_worked_out_for_the_agents_own_claim(client):
+    line = {
+        "description": "Hotel",
+        "amount": 420.0,
+        "quantity": 1,
+        "kind": "expense",
+        "nights": 0,
+        "hours": 0,
+    }
+    model = stub(
+        call("work_out_payout", benefit="trip_delay", lines=[line], paid_by_others=0),
+        *decide("refer", 0),
+    )
+    work("CLM-1001", model)
+    result = steps_of(client, "CLM-1001")[1]
+    assert result["kind"] == "tool_result"
+    assert '"payout": 420.0' in result["content"]
+
+
 def test_a_section_with_bad_arguments_goes_back_to_the_model(client):
     model = stub(
         call("read_section", document="handbook", number=1), *decide("refer", 0)

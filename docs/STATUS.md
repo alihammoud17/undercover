@@ -27,6 +27,12 @@ The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are
   - The agent's instructions (`/instructions`): for running the queue and for working a claim, read only.
 - `e2e/`: tests of the three pages, the agent's steps appearing on a claim page, a handler signing off a held payout, the to-do list being ticked off on the queue, and a claim that fails twice being left for a handler. Playwright runs its own backend on port 8001 with `e2e/undercover.db`, and its own dashboard on port 5174, so it can run next to `npm run dev`.
 
+## Durable state
+
+`docs/PLAN_DURABLE.md` is being built, a phase at a time.
+
+- Phase 1: `backend/payout.py` holds the payout rules, `work_out_payout` is a backend operation, and the claim agent has it as a tool. Reseed an older `undercover.db` before running.
+
 ## Review of the harness
 
 On September 30, 2026, the head of engineering's review (`docs/HUMAN_REVIEW_HARNESS.md`) found that the harness was unfit for a PR:
