@@ -21,6 +21,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
+from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
@@ -126,6 +127,20 @@ def report(claim: dict[str, Any], reason: str) -> str:
     return line
 
 
+def tracing(claim_id: str, thread_id: str) -> RunnableConfig:
+    """Trace a claim in Langfuse, when its keys are set, in one session for the claim
+    and its thread."""
+    if not os.getenv("LANGFUSE_PUBLIC_KEY"):
+        return {}
+    return {
+        "callbacks": [CallbackHandler()],
+        "metadata": {
+            "langfuse_session_id": f"{claim_id}-{thread_id}",
+            "langfuse_trace_name": claim_id,
+        },
+    }
+
+
 def claim_agent(llm: BaseChatModel) -> ClaimAgent:
     """Build the claim agent, which works one claim from a clean start each time."""
     middleware: list[AgentMiddleware[Any, Any]] = [
@@ -143,12 +158,20 @@ def claim_agent(llm: BaseChatModel) -> ClaimAgent:
     )
 
 
+def drive(claim_id: str, thread_id: str, agent: ClaimAgent) -> None:
+    """Run the claim agent on its claim, traced."""
+    context = ClaimContext(claim_id)
+    config = tracing(claim_id, thread_id)
+    agent.invoke(ask(f"Claim {claim_id}"), config, context=context)
+
+
 def work_claim(claim_id: str, agent: ClaimAgent) -> str:
     """Work one claim from a clean start, as a new attempt, and report how it ended."""
-    api.start_claim(claim_id, str(uuid.uuid4()))
+    thread_id = str(uuid.uuid4())
+    api.start_claim(claim_id, thread_id)
     reason = NO_DECISION
     try:
-        agent.invoke(ask(f"Claim {claim_id}"), context=ClaimContext(claim_id))
+        drive(claim_id, thread_id, agent)
     except Exception as error:  # a claim that fails must not stop the run
         reason = describe(error)
     claim = api.get_claim(claim_id)

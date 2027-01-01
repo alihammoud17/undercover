@@ -157,10 +157,10 @@ Add `backend/payout.py`, seed `data/plans.json`, add `work_out_payout` and its t
 
 ## Phase 2: Tracing in Langfuse
 
-- [ ] A test with the Langfuse keys set and the handler stubbed checks that a claim's invocation carries the session id `<claim_id>-<thread_id>`
-- [ ] A test with no keys checks that no handler is created
-- [ ] Live: after reseeding, `uv run -m agent CLM-1001` leaves a session in Langfuse's API with at least one trace, holding the model calls and the tool calls
-- [ ] `npm run check` passes
+- [x] A test with the Langfuse keys set and the handler stubbed checks that a claim's invocation carries the session id `<claim_id>-<thread_id>`
+- [x] A test with no keys checks that no handler is created
+- [x] Live: after reseeding, `uv run -m agent CLM-1001` leaves a session in Langfuse's v2 observations API (the v3 session endpoints were removed in November 2026) with at least one trace, holding the model calls and the tool calls
+- [x] `npm run check` passes
 
 ## Phase 3: Our records on Supabase
 

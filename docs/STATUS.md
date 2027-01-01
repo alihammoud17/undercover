@@ -32,6 +32,7 @@ The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are
 `docs/PLAN_DURABLE.md` is being built, a phase at a time.
 
 - Phase 1: `backend/payout.py` holds the payout rules, `work_out_payout` is a backend operation, and the claim agent has it as a tool. Reseed an older `undercover.db` before running.
+- Phase 2: each claim is traced in Langfuse when `LANGFUSE_PUBLIC_KEY` is set, in a session named `<claim_id>-<thread_id>`.
 
 ## Review of the harness
 
