@@ -193,7 +193,7 @@ it("shows an approval and its payment", async () => {
 });
 
 it("shows an approval that hasn't been paid yet", async () => {
-  showClaim({ ...approved, payment: null });
+  showClaim({ ...approved, status: "in_progress", payment: null });
   const panel = await decisionPanel();
   expect(panel.getByText("Not paid yet")).toBeDefined();
 });

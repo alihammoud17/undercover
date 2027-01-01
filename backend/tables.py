@@ -60,6 +60,8 @@ claims = Table(
     Column("status", Text, nullable=False),
     Column("thread_id", Text),
     Column("attempts", Integer, nullable=False),
+    # The queue run that started the claim, so a run's cap holds across a restart.
+    Column("run_id", Text),
 )
 decisions = Table(
     "decisions",

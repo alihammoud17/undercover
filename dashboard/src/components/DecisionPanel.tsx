@@ -43,7 +43,9 @@ export function DecisionPanel({
       )}
       {decision?.decision === "approve" &&
         !payment &&
-        claim.status === "decided" && <p className="payment">Not paid yet</p>}
+        claim.status === "in_progress" && (
+          <p className="payment">Not paid yet</p>
+        )}
       {decision && claim.status === "waiting_for_sign_off" && (
         <div className="sign-off">
           <p>

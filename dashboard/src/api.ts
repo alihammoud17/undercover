@@ -127,6 +127,7 @@ export interface Run {
   finished_at: string | null;
   summary: string | null;
   todos: Todo[];
+  claim_ids: string[];
 }
 
 export interface Instructions {

@@ -19,7 +19,7 @@ class StubModel(GenericFakeChatModel):
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         self.prompts.append(messages)
         reply = next(self.messages)
-        if isinstance(reply, Exception):
+        if isinstance(reply, BaseException):
             raise reply
         message = AIMessage(content=reply) if isinstance(reply, str) else reply
         return ChatResult(generations=[ChatGeneration(message=message)])
@@ -48,15 +48,6 @@ def record(decision, payout):
     )
 
 
-def pay(amount, text=""):
-    return call("pay_claim", text=text, amount=amount)
-
-
-def decide(decision, payout, *extra):
+def decide(decision, payout):
     """The replies of a claim agent that reads its claim and decides it."""
-    return [
-        call("get_claim"),
-        record(decision, payout),
-        *extra,
-        AIMessage(content=f"Decision: {decision}."),
-    ]
+    return [call("get_claim"), record(decision, payout)]

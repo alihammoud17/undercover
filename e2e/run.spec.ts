@@ -58,7 +58,10 @@ test("a claim that fails twice is left for a handler", async ({
   const heading = page.locator(".claim-heading");
   await expect(heading.getByText("Waiting")).toBeVisible();
 
-  await post(request, "/api/claims/CLM-1016/start", { thread_id: "e2e-3" });
+  await post(request, "/api/claims/CLM-1016/start", {
+    thread_id: "e2e-3",
+    run_id: null,
+  });
   await post(request, "/api/claims/CLM-1016/steps", {
     kind: "reading",
     content: "Policy wording, section 7: Emergency Medical",
@@ -70,7 +73,10 @@ test("a claim that fails twice is left for a handler", async ({
     page.getByText("Back in the queue after a failed attempt."),
   ).toBeVisible();
 
-  await post(request, "/api/claims/CLM-1016/start", { thread_id: "e2e-4" });
+  await post(request, "/api/claims/CLM-1016/start", {
+    thread_id: "e2e-4",
+    run_id: null,
+  });
   await post(request, "/api/claims/CLM-1016/failure", {
     reason: "RuntimeError: The model timed out again",
   });

@@ -150,6 +150,7 @@ class SectionMatch(BaseModel):
 
 class StartRequest(BaseModel):
     thread_id: str = Field(min_length=1)
+    run_id: str | None = Field(description="The queue run starting it, or null")
 
 
 class StepRequest(BaseModel):
@@ -234,6 +235,7 @@ class Run(BaseModel):
     finished_at: str | None
     summary: str | None
     todos: list[Todo]
+    claim_ids: list[str]
 
 
 class RunRequest(BaseModel):

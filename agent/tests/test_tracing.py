@@ -1,5 +1,6 @@
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
+from langgraph.checkpoint.memory import InMemorySaver
 
 from agent import harness
 from agent.tests.stub_model import call, decide, stub
@@ -35,7 +36,7 @@ def session(client, claim_id):
 
 def test_a_claim_is_traced_in_its_own_session(client):
     model = stub(*decide("refer", 0))
-    harness.work_claim("CLM-1003", harness.claim_agent(model))
+    harness.work_claim("CLM-1003", harness.claim_agent(model, InMemorySaver()))
     assert Handler.models == [session(client, "CLM-1003")] * len(model.prompts)
     assert Handler.tools == ["get_claim", "record_decision"]
 
@@ -43,7 +44,7 @@ def test_a_claim_is_traced_in_its_own_session(client):
 def test_a_claim_in_a_run_is_traced_but_the_queue_agent_is_not(client):
     queue_model = stub(call("work_claim", claim_id="CLM-1003"), "Done.", "Done.")
     claim_model = stub(*decide("refer", 0))
-    harness.run_queue(1, queue_model, claim_model)
+    harness.run_queue(1, queue_model, claim_model, InMemorySaver())
     assert Handler.models == [session(client, "CLM-1003")] * len(claim_model.prompts)
     assert "work_claim" not in Handler.tools
 

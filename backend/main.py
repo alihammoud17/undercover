@@ -106,6 +106,18 @@ def find_claim(db: Connection, claim_id: str) -> RowMapping:
     return row
 
 
+def lock(db: Connection, key: Column, value: str) -> None:
+    """Hold the row until the request is committed, so two processes can't both act
+    on it. SQLite allows one writer at a time and ignores this."""
+    db.execute(select(key).where(key == value).with_for_update())
+
+
+def lock_claim(db: Connection, claim_id: str) -> RowMapping:
+    """Lock one claim and return its row, or raise a 404."""
+    lock(db, tables.claims.c.claim_id, claim_id)
+    return find_claim(db, claim_id)
+
+
 def set_claim(db: Connection, claim_id: str, **values: Any) -> None:
     """Change a claim's own columns."""
     claims = tables.claims
@@ -162,12 +174,12 @@ def to_claim(row: RowMapping) -> Claim:
 
 def pay(
     db: Connection, claim_id: str, amount: float, signed_off_by: str | None
-) -> Payment:
-    """Record a payment on a claim."""
+) -> None:
+    """Record a payment on a claim, which decides it."""
     payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
     values = {"claim_id": claim_id, **payment.model_dump()}
     db.execute(insert(tables.payments).values(values))
-    return payment
+    set_claim(db, claim_id, status="decided")
 
 
 def add_step(
@@ -193,11 +205,22 @@ def find_run(db: Connection, run_id: str) -> Run:
     todos = tables.todos
     query = select(todos).where(todos.c.run_id == run_id).order_by(todos.c.position)
     items = db.execute(query).mappings()
-    return Run(**row, todos=[Todo(**todo) for todo in items])
+    claims = tables.claims
+    started = (
+        select(claims.c.claim_id)
+        .where(claims.c.run_id == run_id)
+        .order_by(claims.c.claim_id)
+    )
+    return Run(
+        **row,
+        todos=[Todo(**todo) for todo in items],
+        claim_ids=list(db.execute(started).scalars()),
+    )
 
 
 def running_run(db: Connection, run_id: str) -> Run:
     """Return a run that is still running, or raise a 404 or a 409."""
+    lock(db, tables.runs.c.run_id, run_id)
     run = find_run(db, run_id)
     if run.status != "running":
         raise HTTPException(409, f"Run {run_id} has finished")
@@ -275,14 +298,18 @@ def list_handlers(db: Database) -> list[Handler]:
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
     """Start work on a waiting claim, which moves it to in progress."""
-    if find_claim(db, claim_id)["status"] != "waiting":
+    if lock_claim(db, claim_id)["status"] != "waiting":
         raise HTTPException(409, f"Claim {claim_id} is not waiting")
+    run = {}
+    if request.run_id is not None:
+        run = {"run_id": running_run(db, request.run_id).run_id}
     set_claim(
         db,
         claim_id,
         status="in_progress",
         thread_id=request.thread_id,
         attempts=tables.claims.c.attempts + 1,
+        **run,
     )
     return to_claim(find_claim(db, claim_id))
 
@@ -313,31 +340,42 @@ def calculate_payout(claim_id: str, request: PayoutRequest, db: Database) -> Pay
     return work_out_payout(policy, request, payout_rules(db))
 
 
+def repeats(claim: RowMapping, request: DecisionRequest) -> bool:
+    """Say whether a decision is the one already recorded on the claim."""
+    asked = request.model_dump() | {"payout": round(request.payout, 2)}
+    return all(claim[field] == value for field, value in asked.items())
+
+
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
 def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Claim:
-    """Record the decision on a claim; an approval over the limit waits for sign-off."""
-    if find_claim(db, claim_id)["status"] != "in_progress":
+    """Record the decision on a claim; an approval is paid or signed off next."""
+    claim = lock_claim(db, claim_id)
+    if claim["decision"] is not None:
+        if repeats(claim, request):
+            return to_claim(claim)
+        raise HTTPException(409, f"Claim {claim_id} has already been decided")
+    if claim["status"] != "in_progress":
         raise HTTPException(409, f"Claim {claim_id} is not in progress")
     payout = round(request.payout, 2)
-    held = request.decision == "approve" and payout > approval_limit(db)
     values = request.model_dump() | {
         "claim_id": claim_id,
         "payout": payout,
         "decided_at": now(),
     }
     db.execute(insert(tables.decisions).values(values))
-    set_claim(db, claim_id, status="waiting_for_sign_off" if held else "decided")
+    if request.decision != "approve":
+        set_claim(db, claim_id, status="decided")
+    elif payout > approval_limit(db):
+        set_claim(db, claim_id, status="waiting_for_sign_off")
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
-def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Payment:
+def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
     """Pay an approved claim its payout, unless it needs a handler's sign-off."""
-    claim = find_claim(db, claim_id)
+    claim = lock_claim(db, claim_id)
     if claim["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} has not been approved")
-    if claim["paid_at"] is not None:
-        raise HTTPException(409, f"Claim {claim_id} has already been paid")
     if claim["status"] == "waiting_for_sign_off":
         raise HTTPException(
             403,
@@ -347,13 +385,16 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Payment:
         raise HTTPException(
             422, f"The amount must be the approved payout of {dollars(claim['payout'])}"
         )
-    return pay(db, claim_id, claim["payout"], None)
+    # A repeat of the payment already recorded is done, and records nothing.
+    if claim["paid_at"] is None:
+        pay(db, claim_id, claim["payout"], None)
+    return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Claim:
     """Sign off a held payout as a handler, which pays it and decides the claim."""
-    claim = find_claim(db, claim_id)
+    claim = lock_claim(db, claim_id)
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
     row = find_row(db, tables.handlers.c.handler_id, request.handler_id)
@@ -366,16 +407,17 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
             f"{handler.name} can't sign off payouts over {dollars(approval_limit(db))}",
         )
     pay(db, claim_id, claim["payout"], handler.name)
-    set_claim(db, claim_id, status="decided")
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/failure", operation_id="fail_claim")
 def fail_claim(claim_id: str, request: FailureRequest, db: Database) -> Claim:
     """Put a failed claim back in the queue, or leave it for a handler after two."""
-    claim = find_claim(db, claim_id)
+    claim = lock_claim(db, claim_id)
     if claim["status"] != "in_progress":
         raise HTTPException(409, f"Claim {claim_id} is not in progress")
+    if claim["decision"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} has already been decided")
     add_step(db, claim_id, claim["thread_id"], "error", request.reason)
     status = "left_for_handler" if claim["attempts"] >= ATTEMPTS else "waiting"
     set_claim(db, claim_id, status=status)

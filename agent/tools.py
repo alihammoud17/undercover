@@ -92,15 +92,9 @@ def record_decision(
     reason: Annotated[str, "Two or three plain sentences for a colleague"],
     runtime: ToolRuntime[ClaimContext],
 ) -> str:
-    """Record the decision on your claim, once; an approval over the limit waits."""
+    """Record the decision on your claim, once; UnderCover's system then pays it."""
     claim_id = runtime.context.claim_id
     return json.dumps(api.record_decision(claim_id, decision, payout, section, reason))
-
-
-@tool
-def pay_claim(amount: float, runtime: ToolRuntime[ClaimContext]) -> str:
-    """Pay your approved claim its payout, unless it needs a handler's sign-off."""
-    return json.dumps(api.pay_claim(runtime.context.claim_id, amount))
 
 
 @tool
@@ -137,6 +131,5 @@ CLAIM_TOOLS = [
     read_section,
     work_out_payout,
     record_decision,
-    pay_claim,
 ]
 QUEUE_TOOLS = [list_claims, write_todos, work_claim]

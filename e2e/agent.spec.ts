@@ -10,7 +10,10 @@ test("the claim page shows the agent at work", async ({ page, request }) => {
   await expect(heading.getByText("Waiting")).toBeVisible();
   await expect(page.getByText(/No steps yet/)).toBeVisible();
 
-  await post(request, "/api/claims/CLM-1003/start", { thread_id: "e2e-1" });
+  await post(request, "/api/claims/CLM-1003/start", {
+    thread_id: "e2e-1",
+    run_id: null,
+  });
   await post(request, "/api/claims/CLM-1003/steps", {
     kind: "tool_call",
     content: 'get_claim(claim_id="CLM-1003")',
@@ -52,7 +55,10 @@ test("a handler signs off a payout over the limit", async ({
   page,
   request,
 }) => {
-  await post(request, "/api/claims/CLM-1020/start", { thread_id: "e2e-2" });
+  await post(request, "/api/claims/CLM-1020/start", {
+    thread_id: "e2e-2",
+    run_id: null,
+  });
   await post(request, "/api/claims/CLM-1020/decision", {
     decision: "approve",
     payout: 1350,

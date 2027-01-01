@@ -65,7 +65,7 @@ flowchart TD
 | Nothing: stopped before the first save | The graph starts on that thread |
 | Paused at, or next at, `approval` | Resumed with `Command(resume=True)` |
 | Another node is next | Invoked with `None`, which runs that node |
-| The graph ended without a decision | `fail_claim` |
+| No tasks left: the graph ended without a decision | `fail_claim` |
 
 - Any other claim is refused.
 
@@ -179,18 +179,18 @@ Move the backend to SQLAlchemy Core. The behavior doesn't change in this phase.
 
 Replace `create_agent` for claims with the graph and its checkpointer, add the `pay` node, drop the `pay_claim` tool, make repeats safe, and carry on with stopped claims and runs. A payout over the limit ends the graph here, as it does today. The pause comes in phase 5.
 
-- [ ] A test checks the claim tools are `get_claim`, `get_policy`, `get_claim_history`, `search_documents`, `read_section`, `work_out_payout` and `record_decision`
-- [ ] Stub tests: steps are recorded in order, refusals and bad arguments go back to the model, and the 31st model call fails the claim
-- [ ] Stub test: an approval within the limit is paid by the graph with no further model call, and the claim is `decided`
-- [ ] Stub test: a claim stopped after its first steps carries on with the same thread, the same attempts and one decision, and the model isn't asked again for what it already did
-- [ ] Stub tests for a stop before the first save, and after the decision but before the payment
-- [ ] Stub test: a claim that fails with an error starts afresh on a new thread
-- [ ] pytest: a repeated decision and a repeated payment return the claim and record nothing. A different decision is a 409, and a different amount a 422
-- [ ] Stub test: a stopped run is taken over with its id, its cap and its to-do list, and the cap counts the claims it had already started
-- [ ] Stub test: the graph works when `work_claim` is called from inside the queue agent's tool
-- [ ] Live: reseed, start `uv run -m agent --cap 5`, and kill the process after the first claim's first steps. Run it again: that claim has the same thread id, `attempts` 1 and one decision, and the run finishes with no more than five claims worked
-- [ ] Through the Supabase MCP server, `undercover.checkpoints` has rows for that thread
-- [ ] `npm run check` passes
+- [x] A test checks the claim tools are `get_claim`, `get_policy`, `get_claim_history`, `search_documents`, `read_section`, `work_out_payout` and `record_decision`
+- [x] Stub tests: steps are recorded in order, refusals and bad arguments go back to the model, and the 31st model call fails the claim
+- [x] Stub test: an approval within the limit is paid by the graph with no further model call, and the claim is `decided`
+- [x] Stub test: a claim stopped after its first steps carries on with the same thread, the same attempts and one decision, and the model isn't asked again for what it already did
+- [x] Stub tests for a stop before the first save, and after the decision but before the payment
+- [x] Stub test: a claim that fails with an error starts afresh on a new thread
+- [x] pytest: a repeated decision and a repeated payment return the claim and record nothing. A different decision is a 409, and a different amount a 422
+- [x] Stub test: a stopped run is taken over with its id, its cap and its to-do list, and the cap counts the claims it had already started
+- [x] Stub test: the graph works when `work_claim` is called from inside the queue agent's tool
+- [x] Live: reseed, start `uv run -m agent --cap 5`, and kill the process after the first claim's first steps. Run it again: that claim has the same thread id, `attempts` 1 and one decision, and the run finishes with no more than five claims worked
+- [x] Through the Supabase MCP server, `undercover.checkpoints` has rows for that thread
+- [x] `npm run check` passes
 
 ## Phase 5: A sign-off picks the claim back up
 

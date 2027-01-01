@@ -2,7 +2,8 @@
 
 
 def start(client, claim_id):
-    return client.post(f"/api/claims/{claim_id}/start", json={"thread_id": "t-1"})
+    body = {"thread_id": "t-1", "run_id": None}
+    return client.post(f"/api/claims/{claim_id}/start", json=body)
 
 
 def decide(client, claim_id, decision, payout):

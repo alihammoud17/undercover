@@ -115,8 +115,9 @@ def read_section(document: DocumentName, number: int) -> dict[str, Any]:
     return _call("GET", f"/documents/{document}/sections/{number}")
 
 
-def start_claim(claim_id: str, thread_id: str) -> dict[str, Any]:
-    return _call("POST", f"/claims/{claim_id}/start", json={"thread_id": thread_id})
+def start_claim(claim_id: str, thread_id: str, run_id: str | None) -> dict[str, Any]:
+    body = {"thread_id": thread_id, "run_id": run_id}
+    return _call("POST", f"/claims/{claim_id}/start", json=body)
 
 
 def record_step(claim_id: str, kind: StepKind, content: str) -> dict[str, Any]:
@@ -149,6 +150,10 @@ def pay_claim(claim_id: str, amount: float) -> dict[str, Any]:
 
 def fail_claim(claim_id: str, reason: str) -> dict[str, Any]:
     return _call("POST", f"/claims/{claim_id}/failure", json={"reason": reason})
+
+
+def get_latest_run() -> dict[str, Any] | None:
+    return _call("GET", "/runs/latest")
 
 
 def start_run(cap: int) -> dict[str, Any]:
